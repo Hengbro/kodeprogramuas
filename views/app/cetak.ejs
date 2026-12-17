@@ -3,6 +3,22 @@
 <div class="page-head"><div><h1>Cetak Rapor Kelas <%= cls.nama %></h1><p>Pilih periode dan jenis dokumen. Gunakan kertas A4; pada dialog cetak pilih “Simpan sebagai PDF” untuk arsip digital.</p></div>
   <form><select name="period" onchange="this.form.submit()" style="width:auto"><% periods.forEach(p => { %><option value="<%= p.id %>" <%= p.id === period.id ? 'selected' : '' %>><%= h.periodLabel(p) %></option><% }) %></select></form></div>
 
+<div class="card tanggal-rapor">
+  <h2 style="margin-top:0"><%- h.icon('calendar') %> Tanggal &amp; tempat rapor</h2>
+  <% if (bolehUbahTanggal) { %>
+  <form method="post" action="/app/kelas/<%= cls.id %>/cetak/tanggal?period=<%= period.id %>" class="tanggal-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <div class="field"><label>Tempat</label><input name="tempat_rapor" value="<%= period.tempat_rapor || '' %>" placeholder="<%= settings.kecamatan || 'mis. Lahusa' %>"></div>
+    <div class="field"><label>Tanggal rapor akhir</label><input type="date" name="tanggal_rapor" value="<%= period.tanggal_rapor || '' %>"></div>
+    <div class="field"><label>Tanggal rapor tengah semester</label><input type="date" name="tanggal_rapor_tts" value="<%= period.tanggal_rapor_tts || '' %>"></div>
+    <div class="field"><label>&nbsp;</label><button class="btn btn-primary"><%- h.icon('check') %> Simpan tanggal</button></div>
+  </form>
+  <p class="hint muted" style="margin:.4rem 0 0">Tercetak di bagian tanda tangan, mis. “<%= period.tempat_rapor || settings.kecamatan || 'Tempat' %>, <%= h.tanggal(period.tanggal_rapor) || 'tanggal' %>”. Berlaku untuk semua rapor semester ini<%= settings._instalasi_guru === '1' ? ' di laptop ini' : '' %>.</p>
+  <% } else { %>
+  <p style="margin:0">Tercetak: <b><%= period.tempat_rapor || settings.kecamatan || '…' %>, <%= h.tanggal(period.tanggal_rapor) || '(belum diisi)' %></b>. <span class="muted">Untuk mengubah, hubungi admin sekolah.</span></p>
+  <% } %>
+</div>
+
 <div class="card">
   <h2 style="margin-top:0">Cetak satu kelas sekaligus</h2>
   <div class="cetak-grid">

@@ -337,3 +337,37 @@ test('unduh aplikasi (ZIP) untuk guru: membawa lisensi sekolah agar guru langsun
   assert.ok(paket.akun.some((a) => a.username === 'guru4a'));
   void token;
 });
+
+test('tanggal & tempat rapor bisa diubah di halaman Cetak: admin selalu, guru hanya di aplikasi offline laptop guru', async () => {
+  const pid = db.prepare('SELECT id FROM periods WHERE is_active = 1').get().id;
+  const periode = () => db.prepare('SELECT tempat_rapor, tanggal_rapor, tanggal_rapor_tts FROM periods WHERE id = ?').get(pid);
+  const guru = (await masuk('guru4a', 'guru123')).req;
+  const admin = (await masuk('admin', 'admin123')).req;
+  const kirim = async (req, isi) => {
+    const r = await req('GET', `/app/kelas/${kelas}/cetak`);
+    return { halaman: r.text, hasil: await req('POST', `/app/kelas/${kelas}/cetak/tanggal?period=${pid}`, { _csrf: csrf(r.text), ...isi }) };
+  };
+  // guru di server/aplikasi sekolah: hanya melihat, tidak bisa mengubah
+  db.prepare("DELETE FROM settings WHERE key = '_instalasi_guru'").run();
+  let x = await kirim(guru, { tempat_rapor: 'Coba', tanggal_rapor: '2026-12-01' });
+  assert.doesNotMatch(x.halaman, /name="tanggal_rapor"/);
+  assert.match(x.halaman, /hubungi admin sekolah/);
+  assert.notStrictEqual(periode().tempat_rapor, 'Coba');
+  // admin: bisa
+  x = await kirim(admin, { tempat_rapor: 'Lahusa', tanggal_rapor: '2026-12-20', tanggal_rapor_tts: '2026-10-05' });
+  assert.match(x.halaman, /name="tanggal_rapor"/);
+  assert.deepStrictEqual({ ...periode() }, { tempat_rapor: 'Lahusa', tanggal_rapor: '2026-12-20', tanggal_rapor_tts: '2026-10-05' });
+  // tanggal tidak sah tidak disimpan apa adanya
+  await kirim(admin, { tempat_rapor: 'Lahusa', tanggal_rapor: 'besok', tanggal_rapor_tts: '' });
+  assert.strictEqual(periode().tanggal_rapor, null);
+  // laptop guru (instalasi guru): guru boleh mengubah sendiri tanpa ZIP baru, dan rapor langsung memakainya
+  db.prepare("INSERT INTO settings (key, value) VALUES ('_instalasi_guru', '1') ON CONFLICT(key) DO UPDATE SET value = '1'").run();
+  try {
+    x = await kirim(guru, { tempat_rapor: 'Teluk Dalam', tanggal_rapor: '2026-12-19', tanggal_rapor_tts: '' });
+    assert.match(x.halaman, /name="tanggal_rapor"/);
+    assert.deepStrictEqual({ ...periode() }, { tempat_rapor: 'Teluk Dalam', tanggal_rapor: '2026-12-19', tanggal_rapor_tts: null });
+    const siswa = db.prepare('SELECT id FROM students WHERE class_id = ? LIMIT 1').get(kelas).id;
+    const rapor = await guru('GET', `/app/rapor/${siswa}/akhir`);
+    assert.match(rapor.text, /Teluk Dalam, 19 Desember 2026/);
+  } finally { db.prepare("DELETE FROM settings WHERE key = '_instalasi_guru'").run(); }
+});

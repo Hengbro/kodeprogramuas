@@ -54,13 +54,28 @@ router.get('/kelas/:classId/leger', loadClass, (req, res) => {
   res.render(view, { title: `Leger ${req.cls.nama}`, period, report, cols, colAvg, legerValue });
 });
 
+// Tanggal & tempat rapor berlaku untuk satu periode (semua kelas). Di server: hanya admin.
+// Di aplikasi offline laptop guru (instalasi guru) guru boleh mengubahnya, karena hanya berlaku di laptop itu.
+const bolehUbahTanggal = (res) => res.locals.user.role === 'admin' || (!res.locals.multi && res.locals.settings._instalasi_guru === '1');
+
+router.post('/kelas/:classId/cetak/tanggal', loadClass, (req, res) => {
+  const period = workingPeriod(req, res);
+  const kembali = `/app/kelas/${req.cls.id}/cetak?period=${period.id}`;
+  if (!bolehUbahTanggal(res)) { req.flash('error', 'Tanggal rapor hanya bisa diubah oleh admin sekolah (menu Tahun Pelajaran).'); return res.redirect(kembali); }
+  const tgl = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
+  db.prepare('UPDATE periods SET tempat_rapor = ?, tanggal_rapor = ?, tanggal_rapor_tts = ? WHERE id = ?')
+    .run(String(req.body.tempat_rapor || '').trim() || null, tgl(req.body.tanggal_rapor), tgl(req.body.tanggal_rapor_tts), period.id);
+  req.flash('success', 'Tanggal & tempat rapor disimpan. Rapor yang dicetak sekarang memakai tanggal baru.');
+  res.redirect(kembali);
+});
+
 // ===== Halaman cetak per kelas =====
 router.get('/kelas/:classId/cetak', loadClass, (req, res) => {
   const periods = db.prepare('SELECT * FROM periods ORDER BY tahun_pelajaran DESC, semester DESC').all();
   const period = workingPeriod(req, res);
   const report = buildClassReport(period.id, req.cls.id);
   const projects = db.prepare('SELECT COUNT(*) n FROM projects WHERE period_id = ? AND class_id = ?').get(period.id, req.cls.id).n;
-  res.render('app/cetak', { title: `Cetak Rapor ${req.cls.nama}`, period, periods, report, KINDS, projects });
+  res.render('app/cetak', { title: `Cetak Rapor ${req.cls.nama}`, period, periods, report, KINDS, projects, bolehUbahTanggal: bolehUbahTanggal(res) });
 });
 
 router.get('/kelas/:classId/cetak-semua/:kind', loadClass, (req, res) => {
