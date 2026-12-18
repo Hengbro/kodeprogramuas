@@ -127,3 +127,19 @@ table.info td.sep { width: 12px; }
 .kepala-cetak, .kaki-cetak { display: flex; justify-content: space-between; gap: 8mm; font-size: 8pt; color: #333; }
 .kepala-cetak { border-bottom: 1px solid #999; padding-bottom: 3px; margin-bottom: 8px; }
 .kaki-cetak { border-top: 1px solid #999; padding-top: 3px; margin-top: 14px; }
+
+/* ===== Tata letak cetak per kelas (bilah "Atur agar muat") ===== */
+.tata-bar { top: 46px; background: #1e2f55; flex-wrap: wrap; font-size: 13px; padding: .45rem 1rem; }
+.tata-bar label { display: inline-flex; gap: .35rem; align-items: center; }
+.tata-bar select { border-radius: 6px; border: 0; padding: .2rem .3rem; font-size: 13px; }
+.tata-bar .info { opacity: .85; }
+body.tata { font-size: calc(10.5pt * var(--skala, 1)); }
+body.tata .desk { font-size: calc(1em * var(--skala-desk, 1)); }
+body.tata.baris-rapat table.grid th, body.tata.baris-rapat table.grid td { padding: 2px 5px; }
+body.tata.baris-rapat .desk p { margin-bottom: 1px; }
+body.tata.baris-rapat .mt { margin-top: 6px; }
+body.tata.ttd-rapat .ttd { margin-top: 10px; gap: 6px; }
+body.tata.ttd-rapat .ttd .space { height: 48px; }
+body.tata.ttd-sangat .ttd { margin-top: 6px; gap: 4px; }
+body.tata.ttd-sangat .ttd .space { height: 38px; }
+@media print { .tata-bar { display: none; } }

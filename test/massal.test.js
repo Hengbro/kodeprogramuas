@@ -580,3 +580,23 @@ test('header & footer per kelas: guru memilih ikut sekolah, tidak dicetak, atau 
     db.prepare("DELETE FROM settings WHERE key IN ('cetak_header', 'cetak_footer')").run();
   }
 });
+
+test('atur agar muat: ukuran teks & jarak cetak rapor disimpan per kelas dan dipakai saat mencetak', async () => {
+  const { req: guru } = await sesi('guru4a', 'guru123');
+  const siswa = db.prepare('SELECT id FROM students WHERE class_id = ? LIMIT 1').get(kelas).id;
+  try {
+    let r = await guru('GET', `/app/rapor/${siswa}/akhir`);
+    assert.match(r.text, /Atur agar muat/);
+    assert.match(r.text, /<body class="tata baris-normal ttd-normal" style="--skala:1;--skala-desk:1">/);
+    const res = await fetch(`${base}/app/kelas/${kelas}/cetak/tata`, { method: 'POST', redirect: 'manual',
+      headers: { cookie: guru.cookie(), accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ _csrf: csrf(r.text), teks: '90', desk: '85', baris: 'rapat', ttd: 'sangat' }).toString() });
+    assert.deepStrictEqual(await res.json(), { ok: true, tata: { teks: 90, desk: 85, baris: 'rapat', ttd: 'sangat' } });
+    r = await guru('GET', `/app/kelas/${kelas}/cetak-semua/akhir`);
+    assert.match(r.text, /<body class="tata baris-rapat ttd-sangat" style="--skala:0.9;--skala-desk:0.85">/);
+    // nilai di luar pilihan diabaikan; piagam tidak memakai pengaturan ini
+    await guru('POST', `/app/kelas/${kelas}/cetak/tata`, { _csrf: csrf(r.text), teks: '10', desk: 'x', baris: 'aneh', ttd: '' });
+    assert.strictEqual(db.prepare('SELECT cetak_tata FROM classes WHERE id = ?').get(kelas).cetak_tata, null);
+    assert.doesNotMatch((await guru('GET', `/app/rapor/${siswa}/piagam`)).text, /Atur agar muat/);
+  } finally { db.prepare('UPDATE classes SET cetak_tata = NULL WHERE id = ?').run(kelas); }
+});

@@ -22,6 +22,21 @@ const KINDS = {
 };
 const PARTS = ['cover', 'sekolah', 'identitas', 'nilai'];
 
+// Tata letak cetak per kelas (ukuran teks & jarak) agar nilai + tanda tangan muat di halaman yang pas
+const TATA_BAWAAN = { teks: 100, desk: 100, baris: 'normal', ttd: 'normal' };
+const PILIHAN_PERSEN = [75, 80, 85, 90, 95, 100, 105, 110];
+function tataKelas(cls) {
+  let t = {};
+  try { t = JSON.parse((cls && cls.cetak_tata) || '{}') || {}; } catch { t = {}; }
+  return {
+    teks: PILIHAN_PERSEN.includes(Number(t.teks)) ? Number(t.teks) : 100,
+    desk: PILIHAN_PERSEN.includes(Number(t.desk)) ? Number(t.desk) : 100,
+    baris: ['normal', 'rapat'].includes(t.baris) ? t.baris : 'normal',
+    ttd: ['normal', 'rapat', 'sangat'].includes(t.ttd) ? t.ttd : 'normal',
+  };
+}
+const tataUntuk = (kind, cls) => (['akhir', 'tts', 'projek'].includes(kind) && cls && cls.id ? { kelasId: cls.id, kelasNama: cls.nama, ...tataKelas(cls) } : null);
+
 function buildFor(kind, periodId, studentId) {
   if (kind === 'induk') return buildBukuInduk(studentId);
   return kind === 'projek' ? buildProjectRapor(periodId, studentId) : buildStudentRapor(periodId, studentId);
@@ -91,6 +106,14 @@ router.post('/kelas/:classId/cetak/kepala-kaki', loadClass, (req, res) => {
   res.redirect(`/app/kelas/${req.cls.id}/cetak?period=${period.id}#kepala-kaki`);
 });
 
+router.post('/kelas/:classId/cetak/tata', loadClass, (req, res) => {
+  const t = tataKelas({ cetak_tata: JSON.stringify({ teks: req.body.teks, desk: req.body.desk, baris: req.body.baris, ttd: req.body.ttd }) });
+  const bawaan = JSON.stringify(t) === JSON.stringify(TATA_BAWAAN);
+  db.prepare('UPDATE classes SET cetak_tata = ? WHERE id = ?').run(bawaan ? null : JSON.stringify(t), req.cls.id);
+  if (req.get('accept') && req.get('accept').includes('application/json')) return res.json({ ok: true, tata: t });
+  res.redirect(`/app/kelas/${req.cls.id}/cetak`);
+});
+
 // ===== Halaman cetak per kelas =====
 router.get('/kelas/:classId/cetak', loadClass, (req, res) => {
   const periods = db.prepare('SELECT * FROM periods ORDER BY tahun_pelajaran DESC, semester DESC').all();
@@ -114,6 +137,7 @@ router.get('/kelas/:classId/cetak-semua/:kind', loadClass, (req, res) => {
   res.render('print/doc', {
     title: `${KINDS[kind].label} ${req.cls.nama}`, items, kind, partial: KINDS[kind].partial,
     parts: parseParts(req.query), back: `/app/kelas/${req.cls.id}/cetak?period=${period.id}`, tpl: nomorTpl(req.query.tpl),
+    tata: tataUntuk(kind, req.cls), PILIHAN_PERSEN,
   });
 });
 
@@ -146,7 +170,7 @@ router.get('/rapor/:studentId/:kind', (req, res) => {
   res.render('print/doc', {
     title: `${KINDS[kind].label} - ${st.nama}`, items: [data], kind, partial: KINDS[kind].partial,
     parts: parseParts(req.query), back: /^\/app\/[\w/?=&-]*$/.test(req.query.back || '') ? req.query.back : `/app/kelas/${cls.id}/cetak?period=${period.id}`,
-    tpl: nomorTpl(req.query.tpl),
+    tpl: nomorTpl(req.query.tpl), tata: tataUntuk(kind, cls), PILIHAN_PERSEN,
   });
 });
 

@@ -100,7 +100,7 @@ function exportKelas(classId, { denganNilai }) {
     if (!kosong) data.push(blok);
   }
   return {
-    nama: cls.nama, tingkat: cls.tingkat, fase: cls.fase, cetak_header: cls.cetak_header, cetak_footer: cls.cetak_footer,
+    nama: cls.nama, tingkat: cls.tingkat, fase: cls.fase, cetak_header: cls.cetak_header, cetak_footer: cls.cetak_footer, cetak_tata: cls.cetak_tata,
     guru: cls.guru_nama ? { nama: cls.guru_nama, nip: cls.guru_nip } : null,
     mapel, siswa, data,
   };
@@ -237,6 +237,7 @@ function importKelas(k, hasil) {
   if ('cetak_header' in k || 'cetak_footer' in k) {
     db.prepare('UPDATE classes SET cetak_header = ?, cetak_footer = ? WHERE id = ?').run(k.cetak_header ?? null, k.cetak_footer ?? null, cls.id);
   }
+  if ('cetak_tata' in k) db.prepare('UPDATE classes SET cetak_tata = ? WHERE id = ?').run(k.cetak_tata ?? null, cls.id);
   ensureClassSubjects(cls);
   const sid = new Map();
   for (const m of k.mapel || []) {

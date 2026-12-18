@@ -6,7 +6,8 @@
   <title><%= title %></title>
   <link rel="stylesheet" href="/static/css/print.css">
 </head>
-<body>
+<% const tt = locals.tata; %>
+<body<% if (tt) { %> class="tata baris-<%= tt.baris %> ttd-<%= tt.ttd %>" style="--skala:<%= tt.teks / 100 %>;--skala-desk:<%= tt.desk / 100 %>"<% } %>>
   <div class="toolbar">
     <a href="<%= back %>">← Kembali</a>
     <span><%= title %> · <%= items.length %> dokumen</span>
@@ -14,6 +15,33 @@
     <span class="sp"></span>
     <button class="primary" onclick="window.print()">Cetak / Simpan PDF</button>
   </div>
+  <% if (tt) { %>
+  <form class="toolbar tata-bar" id="tata-form" method="post" action="/app/kelas/<%= tt.kelasId %>/cetak/tata">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <b>Atur agar muat:</b>
+    <label>Ukuran teks <select name="teks"><% PILIHAN_PERSEN.forEach(p => { %><option value="<%= p %>" <%= tt.teks === p ? 'selected' : '' %>><%= p %>%</option><% }) %></select></label>
+    <label>Deskripsi capaian <select name="desk"><% PILIHAN_PERSEN.forEach(p => { %><option value="<%= p %>" <%= tt.desk === p ? 'selected' : '' %>><%= p %>%</option><% }) %></select></label>
+    <label>Baris tabel <select name="baris"><option value="normal" <%= tt.baris === 'normal' ? 'selected' : '' %>>Normal</option><option value="rapat" <%= tt.baris === 'rapat' ? 'selected' : '' %>>Rapat</option></select></label>
+    <label>Tanda tangan <select name="ttd"><option value="normal" <%= tt.ttd === 'normal' ? 'selected' : '' %>>Normal</option><option value="rapat" <%= tt.ttd === 'rapat' ? 'selected' : '' %>>Rapat</option><option value="sangat" <%= tt.ttd === 'sangat' ? 'selected' : '' %>>Sangat rapat</option></select></label>
+    <span class="info" id="tata-info">Berlaku untuk semua rapor kelas <%= tt.kelasNama %>; tersimpan otomatis.</span>
+  </form>
+  <script>
+  (function () {
+    var f = document.getElementById('tata-form'), info = document.getElementById('tata-info');
+    f.addEventListener('submit', function (e) { e.preventDefault(); });
+    f.addEventListener('change', function () {
+      var b = document.body;
+      b.style.setProperty('--skala', f.teks.value / 100);
+      b.style.setProperty('--skala-desk', f.desk.value / 100);
+      b.className = b.className.replace(/\bbaris-\w+/, 'baris-' + f.baris.value).replace(/\bttd-\w+/, 'ttd-' + f.ttd.value);
+      info.textContent = 'Menyimpan…';
+      fetch(f.action, { method: 'POST', credentials: 'same-origin', headers: { Accept: 'application/json' }, body: new URLSearchParams(new FormData(f)) })
+        .then(function (r) { if (!r.ok) throw 0; info.textContent = 'Tersimpan untuk kelas <%= tt.kelasNama %>. Cek pratinjau cetak (Ctrl+P).'; })
+        .catch(function () { info.textContent = 'Belum tersimpan (koneksi). Tampilan tetap berubah untuk cetakan ini.'; });
+    });
+  })();
+  </script>
+  <% } %>
   <% if (items.some(r => r.contoh)) { %><div class="contoh-catatan">⚠ <b>Contoh tampilan piagam.</b> Peringkat dan rata-rata masih kosong karena nilai siswa <%= items[0].student.nama === 'Nama Siswa' ? '(dan data siswa) ' : '' %>belum diisi. Piagam asli dicetak otomatis untuk juara setelah nilai mata pelajaran diisi. Teks piagam tetap bisa diatur di Pengaturan Nilai atau diklik langsung di bawah.</div><% } %>
   <% if (!items.length) { %><div class="page"><p class="center"><%= kind === 'piagam' ? 'Belum ada siswa yang memiliki peringkat. Peringkat muncul setelah nilai mata pelajaran siswa diisi.' : 'Tidak ada data untuk dicetak.' %></p></div><% } %>
   <% if (kind === 'induk' && parts.includes('cover') && items[0]) { %><%- include('_induk-sampul', { r: items[0] }) %><% } %>
