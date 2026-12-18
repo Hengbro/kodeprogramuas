@@ -20,6 +20,7 @@
 </section>
 <% } %>
 <section class="page">
+  <%- include('_kepala-kaki', { r, posisi: 'kepala' }) %>
   <div class="doc-title" style="font-size:12.5pt">RAPOR PROJEK PENGUATAN<br>PROFIL PELAJAR PANCASILA</div>
   <table class="info" style="margin-bottom:8px">
     <tr><td style="width:22%">Nama Sekolah</td><td class="sep">:</td><td style="width:36%"><%= s.nama_sekolah %></td><td style="width:18%">Kelas</td><td class="sep">:</td><td><%= r.cls.nama %></td></tr>
@@ -73,6 +74,6 @@
   <table class="grid mt avoid"><thead><tr><th style="text-align:left">Catatan proses</th></tr></thead>
     <tbody><tr><td style="min-height:18mm;height:18mm"><% if (p.catatan) { %>Dalam mengerjakan projek ini, <%= st.panggilan || st.nama.split(' ')[0] %> <%= p.catatan.replace(/^\s+/, '') %><% } %></td></tr></tbody></table>
   <%- include('_ttd3', { r }) %>
-  <div class="foot"><span>Rapor Projek Penguatan Profil Pelajar Pancasila · <%= st.nama %></span><span>Kelas <%= r.cls.nama %> · <%= r.period.tahun_pelajaran %></span></div>
+  <%- include('_kepala-kaki', { r, posisi: 'kaki' }) %>
 </section>
 <% }) %>

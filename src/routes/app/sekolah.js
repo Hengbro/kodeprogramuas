@@ -76,6 +76,8 @@ router.post('/pengaturan', requireAdmin, (req, res) => {
     for (const [k, v] of Object.entries(PIAGAM_BAWAAN)) if (k in b) setSetting.run(k, String(b[k] || '').trim().slice(0, 300) || v);
     if ('piagam_warna' in b) setSetting.run('piagam_warna', ['template', 'biru', 'hijau', 'emas', 'merah', 'hitam'].includes(b.piagam_warna) ? b.piagam_warna : 'template');
     setSetting.run('public_portal', b.public_portal ? '1' : '0');
+    // header/footer cetak rapor: kosong = tidak dicetak
+    for (const k of ['cetak_header', 'cetak_footer']) if (k in b) setSetting.run(k, String(b[k] || '').replace(/\s+/g, ' ').trim().slice(0, 200));
   })();
   req.flash('success', 'Pengaturan penilaian disimpan.');
   res.redirect('/app/pengaturan');

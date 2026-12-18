@@ -122,3 +122,8 @@ table.info td.sep { width: 12px; }
 .contoh-catatan { max-width: 297mm; margin: 12px auto; background: #fef3c7; color: #78350f; border: 1px solid #fcd34d; border-radius: 8px; padding: 10px 14px; font: 14px/1.5 system-ui, sans-serif; }
 @media print { .contoh-catatan { display: none; } }
 
+
+/* header & footer rapor opsional (Pengaturan Nilai) */
+.kepala-cetak, .kaki-cetak { display: flex; justify-content: space-between; gap: 8mm; font-size: 8pt; color: #333; }
+.kepala-cetak { border-bottom: 1px solid #999; padding-bottom: 3px; margin-bottom: 8px; }
+.kaki-cetak { border-top: 1px solid #999; padding-top: 3px; margin-top: 14px; }

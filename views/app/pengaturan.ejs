@@ -75,6 +75,13 @@
     <div class="field"><label>Tanda tangan kanan</label><input name="piagam_ttd_kanan" value="<%= settings.piagam_ttd_kanan %>"></div>
     <div class="field"><label>Warna utama</label><select name="piagam_warna"><% [['template','Ikuti template'],['biru','Biru'],['hijau','Hijau'],['emas','Emas'],['merah','Merah'],['hitam','Hitam']].forEach(([v,l]) => { %><option value="<%= v %>" <%= settings.piagam_warna === v ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
   </div>
+  <h3 id="header-footer" style="margin-top:1.2rem">Header &amp; footer rapor (opsional)</h3>
+  <p class="muted" style="margin-top:0">Baris kecil di atas dan di bawah halaman nilai rapor (akhir semester, tengah semester, dan P5). <b>Kosongkan = tidak dicetak.</b>
+    Bisa dipakai: <code>{nama}</code> <code>{nisn}</code> <code>{kelas}</code> <code>{semester}</code> <code>{tahun}</code> <code>{sekolah}</code>. Tanda <code>|</code> memisahkan teks kiri dan kanan.</p>
+  <div class="grid grid-2">
+    <div class="field"><label>Header</label><input name="cetak_header" value="<%= settings.cetak_header || '' %>" placeholder="mis. {sekolah} | Tahun Pelajaran {tahun}"></div>
+    <div class="field"><label>Footer</label><input name="cetak_footer" value="<%= settings.cetak_footer || '' %>" placeholder="mis. {nama} · Kelas {kelas} | Semester {semester} · {tahun}"></div>
+  </div>
   <p class="hint">Setelah menyimpan, lihat hasilnya di <b>Kelas → Cetak Rapor → Lihat/Cetak piagam</b>. Di halaman cetak, teks piagam juga bisa diklik dan diubah langsung sebelum dicetak (hanya untuk cetakan itu).</p>
   <div class="form-actions"><button class="btn btn-primary"><%- h.icon('check') %> Simpan pengaturan</button></div>
 </form>

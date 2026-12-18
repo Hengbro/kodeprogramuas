@@ -1,0 +1,13 @@
+<%
+  // Header/footer cetak (opsional): diisi admin di Pengaturan Nilai; kosong = tidak tercetak.
+  const s = r.settings || {};
+  const teks = String((posisi === 'kepala' ? s.cetak_header : s.cetak_footer) || '').trim();
+  if (teks) {
+    const isi = teks
+      .replace(/\{nama\}/g, r.student ? r.student.nama : '').replace(/\{nisn\}/g, r.student ? (r.student.nisn || '-') : '')
+      .replace(/\{kelas\}/g, r.cls ? r.cls.nama : '').replace(/\{semester\}/g, r.period ? r.period.semester : '')
+      .replace(/\{tahun\}/g, r.period ? r.period.tahun_pelajaran : '').replace(/\{sekolah\}/g, s.nama_sekolah || '');
+    const [kiri, kanan] = isi.split('|').map((x) => x.trim());
+%>
+<div class="<%= posisi === 'kepala' ? 'kepala-cetak' : 'kaki-cetak' %>"><span><%= kiri %></span><% if (kanan) { %><span><%= kanan %></span><% } %></div>
+<% } %>

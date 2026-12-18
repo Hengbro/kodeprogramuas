@@ -530,3 +530,24 @@ test('fase kelas bisa diubah guru kelas sendiri (tidak terkunci pada tingkat) da
     assert.strictEqual(fase().fase, 'B');
   } finally { db.prepare('UPDATE classes SET fase = ? WHERE id = ?').run(awal.fase, kelas); }
 });
+
+test('header & footer rapor: tidak tercetak bila kosong; bila diisi admin, tercetak dengan isi yang diketik', async () => {
+  const { req: admin } = await sesi('admin', 'admin123');
+  const siswa = db.prepare('SELECT id, nama FROM students WHERE class_id = ? LIMIT 1').get(kelas);
+  let r = await admin('GET', `/app/rapor/${siswa.id}/akhir`);
+  assert.doesNotMatch(r.text, /class="(kepala|kaki)-cetak"/);
+  assert.doesNotMatch(r.text, /class="foot"/);
+  r = await admin('GET', '/app/pengaturan');
+  assert.match(r.text, /Header &amp; footer rapor/);
+  await admin('POST', '/app/pengaturan', { _csrf: csrf(r.text), bobot_f: '1', bobot_s: '2', bobot_sts: '1', bobot_as: '2',
+    cetak_header: 'Dokumen {sekolah} | TP {tahun}', cetak_footer: '{nama} · Kelas {kelas}' });
+  try {
+    for (const jenis of ['akhir', 'tts']) {
+      r = await admin('GET', `/app/rapor/${siswa.id}/${jenis}`);
+      assert.match(r.text, /class="kepala-cetak"><span>Dokumen SD NEGERI 1 NUSANTARA<\/span><span>TP \d{4}\/\d{4}<\/span>/);
+      assert.ok(r.text.includes(`class="kaki-cetak"><span>${siswa.nama} · Kelas IV A</span>`));
+    }
+  } finally {
+    db.prepare("DELETE FROM settings WHERE key IN ('cetak_header', 'cetak_footer')").run();
+  }
+});

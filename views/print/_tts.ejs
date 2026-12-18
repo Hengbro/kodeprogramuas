@@ -1,5 +1,6 @@
 <% const st = r.student; %>
 <section class="page">
+  <%- include('_kepala-kaki', { r, posisi: 'kepala' }) %>
   <%- include('_kop', { r }) %>
   <div class="doc-title">RAPOR TENGAH SEMESTER <%= r.period.semester %></div>
   <%- include('_header-siswa', { r }) %>
@@ -33,4 +34,5 @@
     </tbody>
   </table>
   <%- include('_ttd', { r, tanggal: r.period.tanggal_rapor_tts }) %>
+  <%- include('_kepala-kaki', { r, posisi: 'kaki' }) %>
 </section>
