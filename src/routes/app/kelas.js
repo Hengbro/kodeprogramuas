@@ -8,6 +8,7 @@ const router = express.Router();
 const TP_CONTOH = require('../../../db/seed/tp_kelas4.json');
 
 const FASE_OF = { 1: 'A', 2: 'A', 3: 'B', 4: 'B', 5: 'C', 6: 'C' };
+const faseSah = (v) => (['A', 'B', 'C'].includes(String(v || '').toUpperCase()) ? String(v).toUpperCase() : null);
 
 router.get('/', (req, res) => {
   const classes = allowedClasses(res.locals.user);
@@ -44,10 +45,21 @@ router.post('/:classId/ubah', requireAdmin, loadClass, (req, res) => {
     return res.redirect('/app/kelas');
   }
   const tingkat = Math.min(6, Math.max(1, Number(req.body.tingkat) || cls.tingkat));
+  // fase dipilih bebas (A/B/C); "otomatis" = mengikuti tingkat
+  const fase = faseSah(req.body.fase) || (req.body.fase === undefined && tingkat === cls.tingkat ? cls.fase : FASE_OF[tingkat]);
   db.prepare('UPDATE classes SET nama = ?, tingkat = ?, fase = ?, guru_id = ? WHERE id = ?')
-    .run(str(req.body.nama) || cls.nama, tingkat, FASE_OF[tingkat], Number(req.body.guru_id) || null, cls.id);
+    .run(str(req.body.nama) || cls.nama, tingkat, fase, Number(req.body.guru_id) || null, cls.id);
   req.flash('success', 'Data kelas diperbarui.');
   res.redirect(`/app/kelas/${cls.id}`);
+});
+
+// Fase kelas boleh diubah guru kelas sendiri (tidak terkunci pada tingkat), mis. kelas campuran/transisi kurikulum
+router.post('/:classId/fase', loadClass, (req, res) => {
+  const fase = faseSah(req.body.fase);
+  if (!fase) { req.flash('error', 'Pilih fase A, B, atau C.'); return res.redirect(`/app/kelas/${req.cls.id}`); }
+  db.prepare('UPDATE classes SET fase = ? WHERE id = ?').run(fase, req.cls.id);
+  req.flash('success', `Fase kelas ${req.cls.nama} diubah menjadi Fase ${fase}. Rapor dan capaian projek P5 memakai fase ini.`);
+  res.redirect(`/app/kelas/${req.cls.id}`);
 });
 
 router.get('/:classId', loadClass, (req, res) => {

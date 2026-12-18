@@ -63,12 +63,27 @@
       <div class="form-grid">
         <div class="field"><label>Nama</label><input name="nama" value="<%= cls.nama %>"></div>
         <div class="field"><label>Tingkat</label><select name="tingkat"><% for (let i = 1; i <= 6; i++) { %><option value="<%= i %>" <%= cls.tingkat === i ? 'selected' : '' %>><%= h.TERBILANG_KELAS[i] %></option><% } %></select></div>
+        <% const otoFase = { 1: 'A', 2: 'A', 3: 'B', 4: 'B', 5: 'C', 6: 'C' }[cls.tingkat]; %>
+        <div class="field full"><label>Fase</label><select name="fase">
+          <option value="" <%= cls.fase === otoFase ? 'selected' : '' %>>Otomatis sesuai tingkat</option>
+          <% Object.entries({ A: 'Fase A (kelas 1–2)', B: 'Fase B (kelas 3–4)', C: 'Fase C (kelas 5–6)' }).forEach(([f, l]) => { %><option value="<%= f %>" <%= cls.fase !== otoFase && cls.fase === f ? 'selected' : '' %>><%= l %></option><% }) %>
+        </select><div class="hint">Guru kelas juga bisa mengubah fase kelasnya sendiri.</div></div>
         <div class="field full"><label>Guru kelas</label><select name="guru_id"><option value="">—</option><% gurus.forEach(g => { %><option value="<%= g.id %>" <%= cls.guru_id === g.id ? 'selected' : '' %>><%= g.nama %></option><% }) %></select></div>
       </div>
       <div class="form-actions">
         <button class="btn btn-danger" name="action" value="delete" data-confirm="Hapus kelas <%= cls.nama %>? Seluruh TP, nilai, dan projek kelas ini ikut terhapus.">Hapus kelas</button>
         <button class="btn btn-primary">Simpan</button>
       </div>
+    </form>
+    <% } else { %>
+    <form method="post" action="/app/kelas/<%= cls.id %>/fase" class="card" id="fase">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <h2>Fase kelas</h2>
+      <p class="muted" style="margin-top:0">Fase tercetak di rapor dan menentukan capaian projek P5. Ubah bila fase kelas Anda berbeda dari bawaan tingkatnya.</p>
+      <div class="field"><select name="fase" aria-label="Fase kelas">
+        <% Object.entries({ A: 'Fase A (kelas 1–2)', B: 'Fase B (kelas 3–4)', C: 'Fase C (kelas 5–6)' }).forEach(([f, l]) => { %><option value="<%= f %>" <%= cls.fase === f ? 'selected' : '' %>><%= l %></option><% }) %>
+      </select></div>
+      <div class="form-actions"><button class="btn btn-primary"><%- h.icon('check') %> Simpan fase</button></div>
     </form>
     <% } %>
   </div>

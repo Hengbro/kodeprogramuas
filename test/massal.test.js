@@ -504,3 +504,29 @@ test('kirim data langsung dari aplikasi offline ke kotak masuk admin, lalu admin
   db.prepare('DELETE FROM kiriman_guru').run();
   db.prepare("DELETE FROM settings WHERE key IN ('_alamat_server', '_terakhir_kirim')").run();
 });
+
+test('fase kelas bisa diubah guru kelas sendiri (tidak terkunci pada tingkat) dan oleh admin', async () => {
+  const fase = () => db.prepare('SELECT fase, tingkat FROM classes WHERE id = ?').get(kelas);
+  const awal = fase();
+  const { req: guru } = await sesi('guru4a', 'guru123');
+  const { req: admin } = await sesi('admin', 'admin123');
+  try {
+    let r = await guru('GET', `/app/kelas/${kelas}`);
+    assert.match(r.text, /Simpan fase/);
+    await guru('POST', `/app/kelas/${kelas}/fase`, { _csrf: csrf(r.text), fase: 'C' });
+    assert.strictEqual(fase().fase, 'C');
+    await guru('POST', `/app/kelas/${kelas}/fase`, { _csrf: csrf(r.text), fase: 'Z' });
+    assert.strictEqual(fase().fase, 'C');
+    const siswa = db.prepare('SELECT id FROM students WHERE class_id = ? LIMIT 1').get(kelas).id;
+    assert.match((await guru('GET', `/app/rapor/${siswa}/akhir`)).text, /Fase<\/td><td class="sep">:<\/td><td>C</);
+    // fase ikut di paket data guru → admin
+    assert.strictEqual(require('../src/lib/paket').exportPaket({ kelas: [kelas], denganNilai: false }).kelas[0].fase, 'C');
+    // admin: pilih manual, atau otomatis sesuai tingkat
+    r = await admin('GET', `/app/kelas/${kelas}`);
+    assert.match(r.text, /Otomatis sesuai tingkat/);
+    await admin('POST', `/app/kelas/${kelas}/ubah`, { _csrf: csrf(r.text), nama: 'IV A', tingkat: '4', fase: 'A' });
+    assert.strictEqual(fase().fase, 'A');
+    await admin('POST', `/app/kelas/${kelas}/ubah`, { _csrf: csrf(r.text), nama: 'IV A', tingkat: '4', fase: '' });
+    assert.strictEqual(fase().fase, 'B');
+  } finally { db.prepare('UPDATE classes SET fase = ? WHERE id = ?').run(awal.fase, kelas); }
+});
