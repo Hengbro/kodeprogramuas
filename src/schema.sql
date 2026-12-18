@@ -224,3 +224,34 @@ CREATE TABLE IF NOT EXISTS project_dim_scores (
   nilai      INTEGER NOT NULL CHECK (nilai BETWEEN 1 AND 4),
   PRIMARY KEY (project_id, student_id, dimensi_id)
 );
+
+-- Tanggal & tempat rapor khusus satu kelas (kosong = pakai tanggal sekolah di tabel periods)
+CREATE TABLE IF NOT EXISTS tanggal_kelas (
+  period_id         INTEGER NOT NULL REFERENCES periods(id) ON DELETE CASCADE,
+  class_id          INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  tempat_rapor      TEXT,
+  tanggal_rapor     TEXT,
+  tanggal_rapor_tts TEXT,
+  PRIMARY KEY (period_id, class_id)
+);
+
+-- Kalimat pribadi seorang guru (melengkapi bank kalimat sekolah, hanya terlihat oleh guru itu)
+CREATE TABLE IF NOT EXISTS bank_kalimat_guru (
+  id      INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  jenis   TEXT NOT NULL CHECK (jenis IN ('catatan','ekskul','proses','deskripsi')),
+  teks    TEXT NOT NULL
+);
+
+-- Data kelas yang dikirim guru langsung dari aplikasi offline ke server (kotak masuk admin)
+CREATE TABLE IF NOT EXISTS kiriman_guru (
+  id             INTEGER PRIMARY KEY,
+  dibuat         TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+  user_id        INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  nama           TEXT,
+  kelas          TEXT,
+  ringkasan      TEXT,
+  isi            TEXT NOT NULL,
+  status         TEXT NOT NULL DEFAULT 'baru',
+  diterapkan_pada TEXT
+);

@@ -83,6 +83,7 @@ function exportKelas(classId, { denganNilai }) {
           .filter((r) => key.has(r.student_id)).map((r) => [key.get(r.student_id), r.catatan]) : [],
       })),
       akhir: [], rapor: [], ekskul: [],
+      tanggal: db.prepare('SELECT tempat_rapor, tanggal_rapor, tanggal_rapor_tts FROM tanggal_kelas WHERE period_id = ? AND class_id = ?').get(p.id, classId) || null,
     };
     if (denganNilai && siswaRows.length) {
       const inIds = `(${siswaRows.map((s) => s.id).join(',')})`;
@@ -95,7 +96,7 @@ function exportKelas(classId, { denganNilai }) {
         .filter((e) => diKelas.has(key.get(e.student_id)))
         .map((e) => ({ siswa: key.get(e.student_id), ...pick(e, ['urutan', 'nama', 'keterangan']) }));
     }
-    const kosong = !blok.tp.length && !blok.lm.length && !blok.projek.length && !blok.rapor.length && !blok.akhir.length;
+    const kosong = !blok.tp.length && !blok.lm.length && !blok.projek.length && !blok.rapor.length && !blok.akhir.length && !blok.tanggal;
     if (!kosong) data.push(blok);
   }
   return {
@@ -262,6 +263,12 @@ function importKelas(k, hasil) {
   // data per periode: ganti seluruh isi kelas ini pada periode tersebut
   for (const d of k.data || []) {
     const pid = periodId(d.periode.tahun_pelajaran, d.periode.semester);
+    if (d.tanggal !== undefined) {
+      // tanggal & tempat rapor khusus kelas ikut dari guru (null = kelas memakai tanggal sekolah)
+      db.prepare('DELETE FROM tanggal_kelas WHERE period_id = ? AND class_id = ?').run(pid, cls.id);
+      if (d.tanggal) db.prepare('INSERT INTO tanggal_kelas (period_id, class_id, tempat_rapor, tanggal_rapor, tanggal_rapor_tts) VALUES (?, ?, ?, ?, ?)')
+        .run(pid, cls.id, d.tanggal.tempat_rapor || null, d.tanggal.tanggal_rapor || null, d.tanggal.tanggal_rapor_tts || null);
+    }
     db.prepare('DELETE FROM tujuan_pembelajaran WHERE period_id = ? AND class_id = ?').run(pid, cls.id);
     db.prepare('DELETE FROM lingkup_materi WHERE period_id = ? AND class_id = ?').run(pid, cls.id);
     db.prepare('DELETE FROM projects WHERE period_id = ? AND class_id = ?').run(pid, cls.id);
@@ -403,6 +410,7 @@ function pasangPaketGuru(pkg) {
       db.prepare("DELETE FROM users WHERE username = 'admin' AND role = 'admin' AND uid IS NULL").run();
     }
     if (pkg.lisensi) set.run('_lisensi', pkg.lisensi);
+    if (pkg.alamatServer) set.run('_alamat_server', String(pkg.alamatServer));
     if (pkg.jenis !== 'sekolah') set.run('_instalasi_guru', '1');
     if (pkg.sekolah) importSekolah(pkg.sekolah, { aktifkanPeriode: true }, hasil);
     for (const k of pkg.kelas || []) importKelas(k, hasil);

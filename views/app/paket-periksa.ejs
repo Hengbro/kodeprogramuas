@@ -1,9 +1,11 @@
 <%- include('../partials/top') %>
 <div class="page-head"><div><div class="breadcrumb"><a href="/app/paket">Paket Data</a></div><h1>Periksa isi paket</h1>
+<% if (kiriman) { %><div class="alert alert-info" style="margin:.4rem 0">Kiriman langsung dari aplikasi offline <b><%= kiriman.nama %></b> · diterima <%= kiriman.dibuat %><%= kiriman.status === 'diterapkan' ? ' · sudah pernah diterapkan ' + kiriman.diterapkan_pada : '' %></div><% } %>
 <p>Dari: <b><%= info.sumber || '-' %></b> · dibuat <%= info.dibuat ? new Date(info.dibuat).toLocaleString('id-ID') : '-' %></p></div></div>
 <form method="post" action="/app/paket/impor" class="card">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <textarea name="isi" hidden><%= isi %></textarea>
+  <% if (kiriman) { %><input type="hidden" name="kiriman_id" value="<%= kiriman.id %>"><% } %>
   <% if (info.sekolah) { %>
   <fieldset><legend>Data sekolah</legend>
     <label class="checkbox"><input type="checkbox" name="sekolah" value="1" checked> Terapkan profil sekolah (<%= info.sekolah.namaSekolah || '-' %>), pengaturan nilai, <%= info.sekolah.mapel %> mapel, <%= info.sekolah.periode %> periode, bank kalimat</label>
@@ -19,6 +21,6 @@
     <% }) %>
   </fieldset>
   <div class="alert alert-info">Sebelum menerapkan, sebaiknya unduh <a href="/app/backup">cadangan database</a> komputer ini.</div>
-  <div class="form-actions"><a class="btn" href="/app/paket">Batal</a><button class="btn btn-primary">Terapkan paket</button></div>
+  <div class="form-actions"><a class="btn" href="/app/paket<%= kiriman ? '#kotak-masuk' : '' %>">Batal</a><button class="btn btn-primary">Terapkan paket</button></div>
 </form>
 <%- include('../partials/bottom') %>

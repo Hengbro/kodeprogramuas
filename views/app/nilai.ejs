@@ -72,6 +72,7 @@
           <details <%= (r.akhir.desk_tinggi || r.akhir.desk_rendah) ? 'open' : '' %>><summary class="muted" style="cursor:pointer;font-size:.75rem">Tulis manual (opsional)</summary>
             <textarea name="dt_<%= st.id %>" placeholder="Kalimat capaian tertinggi (kosongkan = otomatis)"><%= r.akhir.desk_tinggi || '' %></textarea>
             <textarea name="dr_<%= st.id %>" placeholder="Kalimat capaian terendah (kosongkan = otomatis)"><%= r.akhir.desk_rendah || '' %></textarea>
+            <% if (bankDesk.length) { %><select class="sisip-kalimat" data-nama="<%= st.panggilan || st.nama.split(' ')[0] %>" aria-label="Sisipkan kalimat saya"><option value="">+ Sisipkan kalimat saya…</option><% bankDesk.forEach(b => { %><option><%= b %></option><% }) %></select><% } %>
           </details>
         </td>
       </tr>
@@ -84,6 +85,19 @@
     <button class="btn btn-primary"><%- h.icon('check') %> Simpan nilai</button>
   </div>
 </form>
+<script>
+// "Sisipkan kalimat saya": isi kotak deskripsi yang terakhir disentuh (atau yang masih kosong) dengan kalimat pribadi guru
+document.addEventListener('focusin', (e) => { if (e.target.matches('td.desk textarea')) e.target.closest('details').dataset.fokus = e.target.name; });
+document.addEventListener('change', (e) => {
+  const sel = e.target.closest('.sisip-kalimat'); if (!sel || !sel.value) return;
+  const box = sel.closest('details'); const areas = [...box.querySelectorAll('textarea')];
+  const ta = areas.find((t) => t.name === box.dataset.fokus) || areas.find((t) => !t.value.trim()) || areas[0];
+  const teks = sel.value.replace(/\{nama\}/g, sel.dataset.nama || '');
+  ta.value = ta.value.trim() ? ta.value.trim() + ' ' + teks : teks;
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  sel.value = '';
+});
+</script>
 <script type="application/json" id="calc-settings"><%- JSON.stringify({ ...calcSettings, tp: tp.map(t => ({ id: t.id, deskripsi: t.deskripsi })) }).replace(/</g, '\\u003c') %></script>
 <% } %>
 <%- include('../partials/bottom') %>

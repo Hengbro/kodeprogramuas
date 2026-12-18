@@ -315,3 +315,11 @@ dialog.konfirmasi.bahaya .konfirmasi-ikon { background: var(--danger-50); color:
 .tanggal-form{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:.75rem;align-items:end}
 .tanggal-form .field{margin:0}
 @media (max-width:820px){.tanggal-form{grid-template-columns:1fr}}
+.kurang-kelas{border-top:1px solid var(--border);padding:.6rem 0}
+.kurang-kelas summary{cursor:pointer}
+.kurang-list{margin:.5rem 0 0;padding-left:1.2rem}
+.kurang-list li{margin:.2rem 0}
+.pratinjau-siswa td ul{margin:0;padding-left:1.1rem}
+.pratinjau-siswa td ul li{margin:.1rem 0}
+.kalimat-saya textarea{min-height:9rem}
+.sisip-kalimat{max-width:100%;font-size:.8rem;margin-top:.25rem}

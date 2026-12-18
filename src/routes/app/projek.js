@@ -1,4 +1,5 @@
 const express = require('express');
+const { bankUntuk } = require('../../lib/bank');
 const { db } = require('../../db');
 const { studentsOfClass, touchRaporSiswa } = require('../../lib/rapor');
 const { P5_LEVEL } = require('../../lib/calc');
@@ -84,7 +85,7 @@ router.get('/:classId/projek/:projectId/nilai', loadClass, loadProject, (req, re
   const scores = new Map(db.prepare('SELECT * FROM project_scores WHERE project_id = ?').all(req.project.id)
     .map((r) => [`${r.subelemen_id}:${r.student_id}`, r.nilai]));
   const notes = new Map(db.prepare('SELECT * FROM project_notes WHERE project_id = ?').all(req.project.id).map((r) => [r.student_id, r.catatan]));
-  const bank = db.prepare("SELECT teks FROM bank_kalimat WHERE jenis = 'proses' ORDER BY id").all().map((r) => r.teks);
+  const bank = bankUntuk(res.locals.user, 'proses');
   const dims = db.prepare('SELECT * FROM p5_dimensi ORDER BY urutan').all();
   const dimScores = new Map(db.prepare('SELECT * FROM project_dim_scores WHERE project_id = ?').all(req.project.id)
     .map((r) => [`${r.dimensi_id}:${r.student_id}`, r.nilai]));

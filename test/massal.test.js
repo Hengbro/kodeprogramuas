@@ -338,36 +338,169 @@ test('unduh aplikasi (ZIP) untuk guru: membawa lisensi sekolah agar guru langsun
   void token;
 });
 
-test('tanggal & tempat rapor bisa diubah di halaman Cetak: admin selalu, guru hanya di aplikasi offline laptop guru', async () => {
+// sesi login dipakai ulang antar-uji (batas 20 login per 15 menit)
+const sesiTersimpan = {};
+async function sesi(u, p) { if (!sesiTersimpan[u]) sesiTersimpan[u] = await masuk(u, p); return sesiTersimpan[u]; }
+
+test('tanggal & tempat rapor per kelas: guru kelas (online juga) mengisi sendiri, kelas lain tetap memakai tanggal sekolah', async () => {
   const pid = db.prepare('SELECT id FROM periods WHERE is_active = 1').get().id;
-  const periode = () => db.prepare('SELECT tempat_rapor, tanggal_rapor, tanggal_rapor_tts FROM periods WHERE id = ?').get(pid);
-  const guru = (await masuk('guru4a', 'guru123')).req;
-  const admin = (await masuk('admin', 'admin123')).req;
-  const kirim = async (req, isi) => {
-    const r = await req('GET', `/app/kelas/${kelas}/cetak`);
-    return { halaman: r.text, hasil: await req('POST', `/app/kelas/${kelas}/cetak/tanggal?period=${pid}`, { _csrf: csrf(r.text), ...isi }) };
+  const sekolahAwal = db.prepare('SELECT tempat_rapor, tanggal_rapor, tanggal_rapor_tts FROM periods WHERE id = ?').get(pid);
+  db.prepare("UPDATE periods SET tempat_rapor = 'Gunungsitoli', tanggal_rapor = '2026-12-18' WHERE id = ?").run(pid);
+  const khusus = () => db.prepare('SELECT tempat_rapor, tanggal_rapor, tanggal_rapor_tts FROM tanggal_kelas WHERE period_id = ? AND class_id = ?').get(pid, kelas);
+  const guru = (await sesi('guru4a', 'guru123')).req;
+  const kirim = async (isi) => {
+    const r = await guru('GET', `/app/kelas/${kelas}/cetak`);
+    return { halaman: r.text, hasil: await guru('POST', `/app/kelas/${kelas}/cetak/tanggal?period=${pid}`, { _csrf: csrf(r.text), ...isi }) };
   };
-  // guru di server/aplikasi sekolah: hanya melihat, tidak bisa mengubah
-  db.prepare("DELETE FROM settings WHERE key = '_instalasi_guru'").run();
-  let x = await kirim(guru, { tempat_rapor: 'Coba', tanggal_rapor: '2026-12-01' });
-  assert.doesNotMatch(x.halaman, /name="tanggal_rapor"/);
-  assert.match(x.halaman, /hubungi admin sekolah/);
-  assert.notStrictEqual(periode().tempat_rapor, 'Coba');
-  // admin: bisa
-  x = await kirim(admin, { tempat_rapor: 'Lahusa', tanggal_rapor: '2026-12-20', tanggal_rapor_tts: '2026-10-05' });
-  assert.match(x.halaman, /name="tanggal_rapor"/);
-  assert.deepStrictEqual({ ...periode() }, { tempat_rapor: 'Lahusa', tanggal_rapor: '2026-12-20', tanggal_rapor_tts: '2026-10-05' });
-  // tanggal tidak sah tidak disimpan apa adanya
-  await kirim(admin, { tempat_rapor: 'Lahusa', tanggal_rapor: 'besok', tanggal_rapor_tts: '' });
-  assert.strictEqual(periode().tanggal_rapor, null);
-  // laptop guru (instalasi guru): guru boleh mengubah sendiri tanpa ZIP baru, dan rapor langsung memakainya
-  db.prepare("INSERT INTO settings (key, value) VALUES ('_instalasi_guru', '1') ON CONFLICT(key) DO UPDATE SET value = '1'").run();
+  // kelas lain (tanpa tanggal khusus)
+  const lain = db.prepare("INSERT INTO classes (nama, tingkat, fase) VALUES ('IV Z', 4, 'B')").run().lastInsertRowid;
+  const siswaLain = db.prepare("INSERT INTO students (nama, class_id, status) VALUES ('Siswa Kelas Lain', ?, 'aktif')").run(lain).lastInsertRowid;
   try {
-    x = await kirim(guru, { tempat_rapor: 'Teluk Dalam', tanggal_rapor: '2026-12-19', tanggal_rapor_tts: '' });
+    db.prepare("DELETE FROM settings WHERE key = '_instalasi_guru'").run();
+    let x = await kirim({ tempat_rapor: 'Teluk Dalam', tanggal_rapor: '2026-12-19', tanggal_rapor_tts: '2026-10-05' });
     assert.match(x.halaman, /name="tanggal_rapor"/);
-    assert.deepStrictEqual({ ...periode() }, { tempat_rapor: 'Teluk Dalam', tanggal_rapor: '2026-12-19', tanggal_rapor_tts: null });
+    assert.match(x.halaman, /Kolom kosong = memakai tanggal sekolah \(Gunungsitoli, 18 Desember 2026\)/);
+    assert.deepStrictEqual({ ...khusus() }, { tempat_rapor: 'Teluk Dalam', tanggal_rapor: '2026-12-19', tanggal_rapor_tts: '2026-10-05' });
+    // tanggal sekolah tidak berubah
+    assert.strictEqual(db.prepare('SELECT tanggal_rapor FROM periods WHERE id = ?').get(pid).tanggal_rapor, '2026-12-18');
     const siswa = db.prepare('SELECT id FROM students WHERE class_id = ? LIMIT 1').get(kelas).id;
-    const rapor = await guru('GET', `/app/rapor/${siswa}/akhir`);
-    assert.match(rapor.text, /Teluk Dalam, 19 Desember 2026/);
-  } finally { db.prepare("DELETE FROM settings WHERE key = '_instalasi_guru'").run(); }
+    assert.match((await guru('GET', `/app/rapor/${siswa}/akhir`)).text, /Teluk Dalam, 19 Desember 2026/);
+    assert.match((await guru('GET', `/app/rapor/${siswa}/tts`)).text, /Teluk Dalam, 5 Oktober 2026/);
+    assert.match((await guru('GET', `/app/kelas/${kelas}/leger?print=1`)).text, /Teluk Dalam, 19 Desember 2026/);
+    assert.match((await guru('GET', `/app/kelas/${kelas}/cetak`)).text, /Pakai tanggal sekolah/);
+    // kelas lain memakai tanggal sekolah
+    const r = buildStudentRapor(pid, siswaLain);
+    assert.strictEqual(r.period.tempat_rapor, 'Gunungsitoli');
+    assert.strictEqual(r.period.tanggal_rapor, '2026-12-18');
+    // tanggal ikut di paket data kelas (guru → admin)
+    const pkg = require('../src/lib/paket').exportPaket({ kelas: [kelas], denganNilai: true });
+    assert.ok(pkg.kelas[0].data.some((d) => d.tanggal && d.tanggal.tanggal_rapor === '2026-12-19'));
+    // tanggal tidak sah tidak disimpan apa adanya
+    await kirim({ tempat_rapor: 'Teluk Dalam', tanggal_rapor: 'besok' });
+    assert.strictEqual(khusus().tanggal_rapor, null);
+    // kembali ke tanggal sekolah
+    x = await kirim({ reset: '1' });
+    assert.strictEqual(khusus(), undefined);
+    assert.match((await guru('GET', `/app/rapor/${siswa}/akhir`)).text, /Gunungsitoli, 18 Desember 2026/);
+    // impor paket lama mengembalikan tanggal khusus kelas
+    require('../src/lib/paket').importPaket(pkg, { sekolah: false });
+    assert.strictEqual(khusus().tanggal_rapor, '2026-12-19');
+  } finally {
+    db.prepare('DELETE FROM tanggal_kelas').run();
+    db.prepare('DELETE FROM students WHERE id = ?').run(siswaLain);
+    db.prepare('DELETE FROM classes WHERE id = ?').run(lain);
+    db.prepare('UPDATE periods SET tempat_rapor = ?, tanggal_rapor = ?, tanggal_rapor_tts = ? WHERE id = ?')
+      .run(sekolahAwal.tempat_rapor, sekolahAwal.tanggal_rapor, sekolahAwal.tanggal_rapor_tts, pid);
+  }
+});
+
+test('kalimat pribadi guru muncul di isian guru itu saja; bank kalimat sekolah tidak berubah', async () => {
+  const { req: guru } = await sesi('guru4a', 'guru123');
+  const { req: admin } = await sesi('admin', 'admin123');
+  const sekolahSebelum = db.prepare('SELECT COUNT(*) n FROM bank_kalimat').get().n;
+  let r = await guru('GET', '/app/kalimat-saya');
+  assert.strictEqual(r.status, 200);
+  await guru('POST', '/app/kalimat-saya', { _csrf: csrf(r.text), jenis: 'catatan', teks: 'Kalimat pribadi Pak Budi satu.\n\n  Kalimat pribadi Pak Budi dua.  \nKalimat pribadi Pak Budi satu.' });
+  await guru('POST', '/app/kalimat-saya', { _csrf: csrf(r.text), jenis: 'deskripsi', teks: '{nama} sudah lancar membaca teks pendek.' });
+  await guru('POST', '/app/kalimat-saya', { _csrf: csrf(r.text), jenis: 'bukan-jenis', teks: 'x' });
+  const uid = db.prepare("SELECT id FROM users WHERE username = 'guru4a'").get().id;
+  assert.deepStrictEqual(db.prepare("SELECT teks FROM bank_kalimat_guru WHERE user_id = ? AND jenis = 'catatan' ORDER BY id").all(uid).map((x) => x.teks),
+    ['Kalimat pribadi Pak Budi satu.', 'Kalimat pribadi Pak Budi dua.']);
+  assert.strictEqual(db.prepare('SELECT COUNT(*) n FROM bank_kalimat').get().n, sekolahSebelum);
+  r = await guru('GET', `/app/kelas/${kelas}/catatan`);
+  assert.match(r.text, /<option value="Kalimat pribadi Pak Budi dua\.">/);
+  const mapel = db.prepare("SELECT id FROM subjects WHERE kode = 'MTK'").get().id;
+  r = await guru('GET', `/app/kelas/${kelas}/nilai/${mapel}`);
+  assert.match(r.text, /class="sisip-kalimat"/);
+  assert.match(r.text, /\{nama\} sudah lancar membaca/);
+  r = await admin('GET', `/app/kelas/${kelas}/catatan`);
+  assert.doesNotMatch(r.text, /Kalimat pribadi Pak Budi/);
+  db.prepare('DELETE FROM bank_kalimat_guru').run();
+});
+
+test('dasbor guru menampilkan yang belum selesai; pratinjau rapor per siswa', async () => {
+  const { req: guru } = await sesi('guru4a', 'guru123');
+  const siswa = db.prepare("INSERT INTO students (nama, class_id, status, agama) VALUES ('Zaki Belum Dinilai', ?, 'aktif', 'Islam')").run(kelas).lastInsertRowid;
+  try {
+    let r = await guru('GET', '/app');
+    assert.match(r.text, /Yang belum selesai/);
+    assert.match(r.text, /Matematika: belum ada nilai/);
+    assert.match(r.text, new RegExp(`href="/app/kelas/${kelas}/pratinjau"`));
+    r = await guru('GET', `/app/kelas/${kelas}/pratinjau`);
+    assert.strictEqual(r.status, 200);
+    assert.match(r.text, /Zaki Belum Dinilai/);
+    assert.match(r.text, /Lihat rapor/);
+    assert.match(r.text, /Absensi belum disimpan/);
+    const { periksaKelas } = require('../src/lib/kekurangan');
+    const k = periksaKelas(getActivePeriod().id, { id: kelas });
+    const z = k.siswa.find((x) => x.student.id === siswa);
+    assert.ok(z.masalah.some((m) => m.teks === 'Matematika: belum ada nilai' && m.berat === 'nilai'));
+    // halaman Kirim Data ke Admin: langkah periksa + kirim ke server (aplikasi offline)
+    r = await guru('GET', '/app/paket');
+    assert.match(r.text, /Periksa rapor sebelum dikirim/);
+    assert.match(r.text, /Kirim ke server/);
+  } finally { db.prepare('DELETE FROM students WHERE id = ?').run(siswa); }
+});
+
+test('kirim data langsung dari aplikasi offline ke kotak masuk admin, lalu admin memeriksa dan menerapkan', async () => {
+  db.prepare('DELETE FROM kiriman_guru').run();
+  const api = (isi) => fetch(`${base}/api/kirim-data`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(isi) })
+    .then(async (r) => ({ status: r.status, json: await r.json() }));
+  const paket = require('../src/lib/paket').exportPaket({ kelas: [kelas], denganNilai: true });
+  // sandi salah
+  let x = await api({ username: 'guru4a', password: 'salah', paket });
+  assert.strictEqual(x.status, 401);
+  assert.strictEqual(x.json.ok, false);
+  // kelas bukan milik guru ini ditolak
+  const lain = db.prepare("INSERT INTO users (username, password_hash, nama, role) VALUES ('guru-lain', ?, 'Guru Lain', 'guru')")
+    .run(require('../src/lib/password').hashPassword('rahasia1')).lastInsertRowid;
+  x = await api({ username: 'guru-lain', password: 'rahasia1', paket });
+  assert.strictEqual(x.status, 403);
+  assert.match(x.json.pesan, /tidak tercatat atas nama Guru Lain/);
+  db.prepare('DELETE FROM users WHERE id = ?').run(lain);
+  // bukan paket
+  x = await api({ username: 'guru4a', password: 'guru123', paket: { a: 1 } });
+  assert.strictEqual(x.status, 400);
+
+  // dari halaman aplikasi guru (offline): tombol "Kirim ke server" (di uji ini server mengirim ke dirinya sendiri)
+  const { req: guru } = await sesi('guru4a', 'guru123');
+  let r = await guru('GET', '/app/paket');
+  r = await guru('POST', '/app/paket/kirim', { _csrf: csrf(r.text), alamat: base + '/login', username: 'guru4a', password: 'guru123', kelas: String(kelas) });
+  assert.strictEqual(r.location, '/app/paket#kirim');
+  r = await guru('GET', '/app/paket');
+  assert.match(r.text, /sudah diterima server/);
+  assert.strictEqual(db.prepare("SELECT value FROM settings WHERE key = '_alamat_server'").get().value, base);
+  // sandi salah lewat halaman: pesan jelas, tidak tersimpan
+  r = await guru('POST', '/app/paket/kirim', { _csrf: csrf(r.text), username: 'guru4a', password: 'keliru', kelas: String(kelas) });
+  r = await guru('GET', '/app/paket');
+  assert.match(r.text, /Username atau kata sandi salah/);
+  // alamat yang tidak bisa dihubungi
+  r = await guru('POST', '/app/paket/kirim', { _csrf: csrf(r.text), alamat: 'http://127.0.0.1:1', password: 'guru123', kelas: String(kelas) });
+  r = await guru('GET', '/app/paket');
+  assert.match(r.text, /Tidak bisa terhubung ke server/);
+  // kirim ulang: kiriman lama yang belum diterapkan diganti
+  await api({ username: 'guru4a', password: 'guru123', paket });
+  const rows = db.prepare('SELECT * FROM kiriman_guru').all();
+  assert.strictEqual(rows.length, 1);
+  assert.strictEqual(rows[0].kelas, 'IV A');
+  assert.strictEqual(JSON.parse(rows[0].isi).sekolah, null);
+
+  // admin: kotak masuk → periksa → terapkan
+  const { req: admin } = await sesi('admin', 'admin123');
+  r = await admin('GET', '/app/paket');
+  assert.match(r.text, /Kotak masuk dari guru/);
+  assert.match(r.text, /1 belum diterapkan/);
+  r = await admin('GET', `/app/paket/kiriman/${rows[0].id}`);
+  assert.match(r.text, /Kiriman langsung dari aplikasi offline/);
+  assert.match(r.text, new RegExp(`name="kiriman_id" value="${rows[0].id}"`));
+  // guru tidak boleh membuka kotak masuk
+  assert.strictEqual((await guru('GET', `/app/paket/kiriman/${rows[0].id}`)).status, 403);
+  const isi = /<textarea name="isi" hidden>([\s\S]*?)<\/textarea>/.exec(r.text)[1].replace(/&#34;/g, '"').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'");
+  r = await admin('POST', '/app/paket/impor', { _csrf: csrf(r.text), isi, kelas: 'IV A', kiriman_id: String(rows[0].id) });
+  assert.match(r.text, /Impor selesai|Kelas IV A/);
+  assert.strictEqual(db.prepare('SELECT status FROM kiriman_guru WHERE id = ?').get(rows[0].id).status, 'diterapkan');
+  r = await admin('GET', '/app/paket');
+  assert.doesNotMatch(r.text, /\d+ belum diterapkan/);
+  db.prepare('DELETE FROM kiriman_guru').run();
+  db.prepare("DELETE FROM settings WHERE key IN ('_alamat_server', '_terakhir_kirim')").run();
 });

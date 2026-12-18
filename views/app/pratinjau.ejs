@@ -1,0 +1,34 @@
+<%- include('../partials/top') %>
+<%- include('_kelas-tabs') %>
+<% const lengkap = hasil.siswa.filter(s => !s.masalah.length).length; const q = '?period=' + period.id; %>
+<div class="page-head"><div><h1>Pratinjau Rapor per Siswa</h1>
+  <p>Periksa rapor setiap siswa sebelum dicetak atau dikirim ke admin · <%= h.periodLabel(period) %></p></div>
+  <div class="stat" style="min-width:200px"><div class="label">Rapor lengkap</div><div class="value"><%= lengkap %> / <%= hasil.n %></div>
+    <div class="progress"><span style="width:<%= hasil.n ? Math.round(lengkap / hasil.n * 100) : 0 %>%"></span></div></div></div>
+
+<% if (!hasil.n) { %>
+  <div class="alert alert-info">Belum ada siswa di kelas ini.</div>
+<% } else if (lengkap === hasil.n) { %>
+  <div class="alert alert-success">Semua rapor kelas <%= cls.nama %> sudah lengkap. Silakan cetak atau kirim data ke admin.</div>
+<% } else { %>
+  <div class="alert alert-info">Tanda <span class="badge badge-danger">nilai</span> berarti nilai belum ada (rapor akan kosong pada mapel itu). Tanda <span class="badge badge-warning">data</span> berarti isian pelengkap (deskripsi, catatan, absensi). Klik tulisan untuk langsung mengisinya. Data tetap boleh dikirim walau belum lengkap.</div>
+<% } %>
+<% if (!period.tanggal_rapor) { %><div class="alert alert-info">Tanggal rapor belum diisi. <a href="/app/kelas/<%= cls.id %>/cetak<%= q %>">Isi di halaman Cetak Rapor</a>.</div><% } %>
+
+<div class="card flush">
+  <div class="table-wrap">
+  <table class="table pratinjau-siswa">
+    <thead><tr><th class="num" style="width:44px">No</th><th style="min-width:180px">Nama</th><th class="num" style="width:90px">Rata-rata</th><th style="min-width:260px">Yang perlu dilengkapi</th><th class="actions" style="width:1%">Rapor</th></tr></thead>
+    <tbody>
+    <% hasil.siswa.forEach((s, i) => { %>
+      <tr><td class="num"><%= i + 1 %></td><td><%= s.student.nama %></td><td class="num"><%= h.angka(s.rata, 2) %></td>
+        <td><% if (!s.masalah.length) { %><span class="badge badge-success">Lengkap</span><% } else { %>
+          <ul><% s.masalah.forEach(m => { %><li><span class="badge <%= m.berat === 'nilai' ? 'badge-danger' : 'badge-warning' %>"><%= m.berat %></span> <a href="<%= m.link %>"><%= m.teks %></a></li><% }) %></ul>
+        <% } %></td>
+        <td class="actions"><a class="btn btn-sm btn-primary" target="_blank" href="/app/rapor/<%= s.student.id %>/akhir<%= q %>">Lihat rapor</a></td></tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</div>
+<%- include('../partials/bottom') %>

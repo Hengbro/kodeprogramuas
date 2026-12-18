@@ -33,6 +33,25 @@ function getPeriod(id) {
   return db.prepare('SELECT * FROM periods WHERE id = ?').get(id);
 }
 
+/** Tanggal & tempat rapor khusus kelas (bila diisi guru/admin) menimpa tanggal sekolah pada periode itu. */
+function tanggalKelas(periodId, classId) {
+  return db.prepare('SELECT tempat_rapor, tanggal_rapor, tanggal_rapor_tts FROM tanggal_kelas WHERE period_id = ? AND class_id = ?').get(periodId, classId) || null;
+}
+
+function periodeKelas(period, classId) {
+  if (!period || !classId) return period;
+  const k = tanggalKelas(period.id, classId);
+  if (!k) return { ...period, tanggalSekolah: period };
+  return {
+    ...period,
+    tempat_rapor: k.tempat_rapor || period.tempat_rapor,
+    tanggal_rapor: k.tanggal_rapor || period.tanggal_rapor,
+    tanggal_rapor_tts: k.tanggal_rapor_tts || period.tanggal_rapor_tts,
+    tanggalKelas: k,
+    tanggalSekolah: period,
+  };
+}
+
 function classSubjects(classId) {
   return db.prepare(`
     SELECT s.*, cs.kktp, cs.aktif
@@ -152,11 +171,12 @@ function legerValue(row, col) {
 /** Data lengkap untuk mencetak rapor satu siswa. */
 function buildStudentRapor(periodId, studentId) {
   const settings = getSettings();
-  const period = getPeriod(periodId);
+  let period = getPeriod(periodId);
   const student = db.prepare('SELECT * FROM students WHERE id = ?').get(studentId);
   if (!period || !student) return null;
   const cls = classOfStudent(periodId, student);
   if (!cls) return { settings, period, student, cls: null, rows: [] };
+  period = periodeKelas(period, cls.id);
   const report = buildClassReport(periodId, cls.id, settings);
   const row = report.students.find((r) => r.student.id === student.id);
   const rs = db.prepare('SELECT * FROM rapor_siswa WHERE period_id = ? AND student_id = ?').get(periodId, student.id) || {};
@@ -259,6 +279,6 @@ function buildBukuInduk(studentId) {
 
 module.exports = {
   buildBukuInduk,
-  getSettings, getActivePeriod, getPeriod, classSubjects, ensureClassSubjects, studentsOfClass, classOfStudent,
+  getSettings, getActivePeriod, getPeriod, periodeKelas, tanggalKelas, classSubjects, ensureClassSubjects, studentsOfClass, classOfStudent,
   touchRaporSiswa, loadSubjectData, buildClassReport, buildStudentRapor, buildProjectRapor, legerColumns, legerValue,
 };

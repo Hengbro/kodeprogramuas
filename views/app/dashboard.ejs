@@ -53,6 +53,31 @@
   <% } %>
 </div>
 
+<% const adaKurang = classes.filter(c => c.kurang); if (adaKurang.length) { %>
+<div class="card belum-lengkap">
+  <div class="card-head"><h2><%- h.icon('check') %> Yang belum selesai</h2></div>
+  <p class="muted" style="margin-top:0">Daftar ini dihitung otomatis dari data <%= h.periodLabel(activePeriod) %>. Klik baris untuk langsung membuka halaman pengisiannya.</p>
+  <% adaKurang.forEach(c => { const k = c.kurang; %>
+  <details class="kurang-kelas" <%= user.role !== 'admin' || adaKurang.length === 1 ? 'open' : '' %>>
+    <summary><b>Kelas <%= c.nama %></b> ·
+      <% if (!k.n) { %><span class="muted">belum ada siswa</span>
+      <% } else if (!k.ringkas.length) { %><span class="badge badge-success">Semua lengkap, siap dicetak</span>
+      <% } else { %><span class="badge badge-warning"><%= k.ringkas.length %> hal belum lengkap</span><% } %>
+    </summary>
+    <% if (k.ringkas.length) { %>
+    <ul class="kurang-list">
+      <% k.ringkas.forEach(r => { %>
+      <li><a href="<%= r.link %>"><%= r.teks %><% if (r.jumlah) { %> — <b><%= r.jumlah === k.n ? 'semua ' + r.jumlah : r.jumlah %> siswa</b><% } %></a>
+        <% if (r.jumlah && r.jumlah < k.n && r.jumlah <= 5) { %><span class="muted"> (<%= r.siswa.join(', ') %>)</span><% } %></li>
+      <% }) %>
+    </ul>
+    <p style="margin:.4rem 0 0"><a class="btn btn-sm" href="/app/kelas/<%= c.id %>/pratinjau">Pratinjau rapor per siswa</a></p>
+    <% } %>
+  </details>
+  <% }) %>
+</div>
+<% } %>
+
 <div class="card">
   <h2>Alur kerja pengisian rapor</h2>
   <div class="grid grid-4">

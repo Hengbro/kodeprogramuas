@@ -2,7 +2,7 @@ const express = require('express');
 const { db } = require('../../db');
 const { canAccessClass } = require('../../lib/auth');
 const {
-  buildClassReport, buildStudentRapor, buildProjectRapor, buildBukuInduk, studentsOfClass, legerColumns, legerValue, getPeriod, classOfStudent, getSettings,
+  buildClassReport, buildStudentRapor, buildProjectRapor, buildBukuInduk, studentsOfClass, legerColumns, legerValue, getPeriod, classOfStudent, getSettings, periodeKelas,
 } = require('../../lib/rapor');
 const { toCSV } = require('../../lib/csv');
 const { loadClass, workingPeriod } = require('./_util');
@@ -34,7 +34,7 @@ function parseParts(q) {
 
 // ===== Leger nilai =====
 router.get('/kelas/:classId/leger', loadClass, (req, res) => {
-  const period = workingPeriod(req, res);
+  const period = periodeKelas(workingPeriod(req, res), req.cls.id);
   const report = buildClassReport(period.id, req.cls.id);
   const cols = legerColumns(report.subjects);
   if (req.query.format === 'csv') {
@@ -54,28 +54,38 @@ router.get('/kelas/:classId/leger', loadClass, (req, res) => {
   res.render(view, { title: `Leger ${req.cls.nama}`, period, report, cols, colAvg, legerValue });
 });
 
-// Tanggal & tempat rapor berlaku untuk satu periode (semua kelas). Di server: hanya admin.
-// Di aplikasi offline laptop guru (instalasi guru) guru boleh mengubahnya, karena hanya berlaku di laptop itu.
-const bolehUbahTanggal = (res) => res.locals.user.role === 'admin' || (!res.locals.multi && res.locals.settings._instalasi_guru === '1');
-
+// Tanggal & tempat rapor KHUSUS KELAS ini (guru kelas boleh mengisi sendiri, online maupun offline).
+// Bila dikosongkan, rapor memakai tanggal sekolah yang diatur admin di menu Tahun Pelajaran.
 router.post('/kelas/:classId/cetak/tanggal', loadClass, (req, res) => {
   const period = workingPeriod(req, res);
   const kembali = `/app/kelas/${req.cls.id}/cetak?period=${period.id}`;
-  if (!bolehUbahTanggal(res)) { req.flash('error', 'Tanggal rapor hanya bisa diubah oleh admin sekolah (menu Tahun Pelajaran).'); return res.redirect(kembali); }
+  if (req.body.reset) {
+    db.prepare('DELETE FROM tanggal_kelas WHERE period_id = ? AND class_id = ?').run(period.id, req.cls.id);
+    req.flash('success', 'Tanggal khusus kelas dihapus. Rapor kembali memakai tanggal sekolah.');
+    return res.redirect(kembali);
+  }
   const tgl = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-  db.prepare('UPDATE periods SET tempat_rapor = ?, tanggal_rapor = ?, tanggal_rapor_tts = ? WHERE id = ?')
-    .run(String(req.body.tempat_rapor || '').trim() || null, tgl(req.body.tanggal_rapor), tgl(req.body.tanggal_rapor_tts), period.id);
-  req.flash('success', 'Tanggal & tempat rapor disimpan. Rapor yang dicetak sekarang memakai tanggal baru.');
+  const tempat = String(req.body.tempat_rapor || '').trim().slice(0, 80) || null;
+  const t1 = tgl(req.body.tanggal_rapor);
+  const t2 = tgl(req.body.tanggal_rapor_tts);
+  if (!tempat && !t1 && !t2) {
+    db.prepare('DELETE FROM tanggal_kelas WHERE period_id = ? AND class_id = ?').run(period.id, req.cls.id);
+  } else {
+    db.prepare(`INSERT INTO tanggal_kelas (period_id, class_id, tempat_rapor, tanggal_rapor, tanggal_rapor_tts) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT (period_id, class_id) DO UPDATE SET tempat_rapor = excluded.tempat_rapor, tanggal_rapor = excluded.tanggal_rapor,
+      tanggal_rapor_tts = excluded.tanggal_rapor_tts`).run(period.id, req.cls.id, tempat, t1, t2);
+  }
+  req.flash('success', `Tanggal & tempat rapor kelas ${req.cls.nama} disimpan. Rapor yang dicetak sekarang memakai tanggal ini.`);
   res.redirect(kembali);
 });
 
 // ===== Halaman cetak per kelas =====
 router.get('/kelas/:classId/cetak', loadClass, (req, res) => {
   const periods = db.prepare('SELECT * FROM periods ORDER BY tahun_pelajaran DESC, semester DESC').all();
-  const period = workingPeriod(req, res);
+  const period = periodeKelas(workingPeriod(req, res), req.cls.id);
   const report = buildClassReport(period.id, req.cls.id);
   const projects = db.prepare('SELECT COUNT(*) n FROM projects WHERE period_id = ? AND class_id = ?').get(period.id, req.cls.id).n;
-  res.render('app/cetak', { title: `Cetak Rapor ${req.cls.nama}`, period, periods, report, KINDS, projects, bolehUbahTanggal: bolehUbahTanggal(res) });
+  res.render('app/cetak', { title: `Cetak Rapor ${req.cls.nama}`, period, periods, report, KINDS, projects });
 });
 
 router.get('/kelas/:classId/cetak-semua/:kind', loadClass, (req, res) => {
@@ -103,7 +113,7 @@ function contohPiagam(period, cls) {
   const siswa = studentsOfClass(period.id, cls.id)[0];
   const r = siswa ? buildStudentRapor(period.id, siswa.id) : null;
   return {
-    ...(r && r.cls ? r : { settings: getSettings(), cls, period, student: { nama: 'Nama Siswa', nisn: '' } }),
+    ...(r && r.cls ? r : { settings: getSettings(), cls, period: periodeKelas(period, cls.id), student: { nama: 'Nama Siswa', nisn: '' } }),
     rank: null, rata: null, contoh: true,
   };
 }

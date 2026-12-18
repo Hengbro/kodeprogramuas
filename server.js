@@ -122,6 +122,8 @@ if (MULTI) {
   });
 }
 app.use('/', require('./src/routes/logo'));
+// API kirim data dari aplikasi offline guru (memakai username + sandi, bukan sesi; sebelum pemeriksaan CSRF)
+app.use('/', require('./src/routes/api'));
 
 app.use((req, res, next) => {
   const adaSekolah = !MULTI || res.locals.sekolah;

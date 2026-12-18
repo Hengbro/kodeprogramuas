@@ -11,6 +11,7 @@
       <div class="nav-label">Pembelajaran</div>
       <a href="/app/kelas" class="<%= path.startsWith('/kelas') ? 'active' : '' %>"><%- h.icon('class') %> Kelas &amp; Penilaian</a>
       <a href="/app/siswa" class="<%= path.startsWith('/siswa') ? 'active' : '' %>"><%- h.icon('users') %> Data Siswa</a>
+      <a href="/app/kalimat-saya" class="<%= path === '/kalimat-saya' ? 'active' : '' %>"><%- h.icon('book') %> Kalimat Saya</a>
       <a href="/app/panduan" class="<%= path === '/panduan' ? 'active' : '' %>"><%- h.icon('file') %> Panduan dari Excel</a>
       <% if (user.role !== 'admin') { %>
       <a href="/app/paket" class="<%= path.startsWith('/paket') ? 'active' : '' %>"><%- h.icon('upload') %> Kirim Data ke Admin</a>

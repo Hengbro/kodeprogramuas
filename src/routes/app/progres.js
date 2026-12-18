@@ -1,6 +1,7 @@
 const express = require('express');
 const { db } = require('../../db');
-const { buildClassReport, studentsOfClass, getSettings } = require('../../lib/rapor');
+const { buildClassReport, studentsOfClass, getSettings, periodeKelas } = require('../../lib/rapor');
+const { periksaKelas } = require('../../lib/kekurangan');
 const { toCSV } = require('../../lib/csv');
 const { loadClass, workingPeriod } = require('./_util');
 
@@ -12,7 +13,7 @@ function pct(done, total) {
 
 // ===== Ketuntasan pengisian (sheet "Progres" di Excel) =====
 router.get('/:classId/progres', loadClass, (req, res) => {
-  const period = workingPeriod(req, res);
+  const period = periodeKelas(workingPeriod(req, res), req.cls.id);
   const settings = getSettings();
   const students = studentsOfClass(period.id, req.cls.id);
   const n = students.length;
@@ -25,7 +26,7 @@ router.get('/:classId/progres', loadClass, (req, res) => {
   const idKeys = ['nisn', 'nis', 'tanggal_lahir', 'jenis_kelamin', 'agama', 'ayah_nama', 'ibu_nama'];
   const idFilled = students.reduce((a, s) => a + idKeys.filter((k) => s[k]).length, 0);
   sections.push({ grup: 'Data utama', nama: 'Identitas siswa', persen: pct(idFilled, n * idKeys.length), link: `/app/siswa?kelas=${req.cls.id}` });
-  sections.push({ grup: 'Data utama', nama: 'Guru kelas & tanggal rapor', persen: pct((req.cls.guru_id ? 1 : 0) + (period.tanggal_rapor ? 1 : 0), 2), link: '/app/periode' });
+  sections.push({ grup: 'Data utama', nama: 'Guru kelas & tanggal rapor', persen: pct((req.cls.guru_id ? 1 : 0) + (period.tanggal_rapor ? 1 : 0), 2), link: `/app/kelas/${req.cls.id}/cetak?period=${period.id}` });
 
   const report = buildClassReport(period.id, req.cls.id, settings);
   for (const s of report.subjects) {
@@ -59,6 +60,13 @@ router.get('/:classId/progres', loadClass, (req, res) => {
 
   const total = sections.length ? Math.round(sections.reduce((a, s) => a + s.persen, 0) / sections.length) : 0;
   res.render('app/progres', { title: `Progres ${req.cls.nama}`, period, sections, total, n });
+});
+
+// ===== Pratinjau rapor per siswa: apa yang masih kosong sebelum dicetak / dikirim ke admin =====
+router.get('/:classId/pratinjau', loadClass, (req, res) => {
+  const period = workingPeriod(req, res);
+  const hasil = periksaKelas(period.id, req.cls);
+  res.render('app/pratinjau', { title: `Pratinjau Rapor ${req.cls.nama}`, period: hasil.period, hasil });
 });
 
 // ===== Rekap nilai + deskripsi semua mapel (sheet "REKAP SEMUA", "REKAP AGAMA", "Rekap SENI") =====

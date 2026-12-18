@@ -588,3 +588,25 @@ test('pesan gagal masuk membedakan nama pengguna yang tidak ada dan kata sandi y
   r = await k('POST', '/sekolah/akun-sama/login', { _csrf: t, username: 'bungalansinurat@1979', password: 'salah' });
   assert.match(r.text, /Kata sandi untuk/);
 });
+
+test('kirim data dari aplikasi offline guru masuk ke kotak masuk sekolahnya sendiri (alamat /sekolah/<kode>)', async () => {
+  const { konteks } = require('../src/db');
+  const sA = master.cari(A.kode);
+  const dbA = master.dbSekolah(sA);
+  const kelasA = dbA.prepare("SELECT id FROM classes WHERE nama = 'KELAS AMBON'").get().id;
+  const paket = konteks.run({ db: dbA, sekolah: sA }, () => require('../src/lib/paket').exportPaket({ kelas: [kelasA], denganNilai: true }));
+  const api = (kode, isi) => fetch(`${base}/sekolah/${kode}/api/kirim-data`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(isi) })
+    .then(async (r) => { const t = await r.text(); try { return { status: r.status, json: JSON.parse(t) }; } catch { return { status: r.status, json: null, html: t.slice(0, 2000) }; } });
+  // akun admin sekolah A dipakai di alamat sekolah lain: ditolak
+  const lain = master.daftar().find((s) => s.kode !== A.kode && s.aktif);
+  let x = await api(lain.kode, { username: A.user, password: A.pass, paket });
+  assert.strictEqual(x.status, 401);
+  x = await api(A.kode, { username: A.user, password: A.pass, paket });
+  assert.strictEqual(x.status, 200, JSON.stringify(x.json));
+  assert.strictEqual(dbA.prepare('SELECT COUNT(*) n FROM kiriman_guru').get().n, 1);
+  assert.strictEqual(master.dbSekolah(lain).prepare('SELECT COUNT(*) n FROM kiriman_guru').get().n, 0);
+  const a = await masuk(A.kode, A.user, A.pass);
+  const r = await a.req('GET', a.s('/app/paket'));
+  assert.match(r.text, /Kotak masuk dari guru/);
+  assert.match(r.text, new RegExp(`href="/sekolah/${A.kode}/app/paket/kiriman/\\d+"`));
+});

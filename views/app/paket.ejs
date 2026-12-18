@@ -1,18 +1,73 @@
 <%- include('../partials/top') %>
 <% if (!isAdmin) { %>
 <div class="page-head"><div><h1>Kirim Data ke Admin</h1>
-<p>Setelah nilai dan kelengkapan rapor selesai, unduh file data kelas lalu kirim ke admin sekolah lewat flashdisk, WhatsApp, atau e-mail.</p></div></div>
+<p>Setelah nilai dan kelengkapan rapor selesai, kirim data kelas Anda ke admin sekolah.</p></div></div>
+
+<% if (classes.length) { %>
+<div class="card" style="max-width:720px">
+  <h2 style="margin-top:0"><%- h.icon('check') %> Langkah 1 · Periksa rapor sebelum dikirim</h2>
+  <% classes.forEach(c => { %>
+  <p style="margin:.3rem 0">Kelas <b><%= c.nama %></b>:
+    <% if (!c.n) { %><span class="muted">belum ada siswa</span>
+    <% } else if (c.lengkap === c.n) { %><span class="badge badge-success">semua <%= c.n %> rapor lengkap</span>
+    <% } else { %><span class="badge badge-warning"><%= c.lengkap %> dari <%= c.n %> rapor lengkap</span><% } %>
+    <a class="btn btn-sm" href="/app/kelas/<%= c.id %>/pratinjau">Pratinjau per siswa</a></p>
+  <% }) %>
+  <p class="hint muted" style="margin:.4rem 0 0">Rapor yang belum lengkap tetap boleh dikirim; Anda bisa mengirim ulang kapan saja setelah melengkapinya (kiriman terbaru menggantikan yang lama).</p>
+</div>
+<% } %>
+
+<% if (!multi) { %>
+<form class="card" id="kirim" method="post" action="/app/paket/kirim" style="max-width:720px;border-color:#cfdcff">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="card-head"><h2 style="margin:0"><%- h.icon('upload') %> Langkah 2 · Kirim langsung ke server sekolah</h2><span class="badge badge-primary">Paling mudah</span></div>
+  <p class="muted">Butuh internet. Data kelas Anda masuk ke <b>kotak masuk admin</b> di aplikasi online sekolah; tidak perlu flashdisk atau WhatsApp.</p>
+  <% if (hasilKirim) { %><div class="alert <%= hasilKirim.jenis === 'success' ? 'alert-success' : 'alert-error' %>"><%= hasilKirim.pesan %></div><% } %>
+  <% classes.forEach(c => { %><label class="checkbox"><input type="checkbox" name="kelas" value="<%= c.id %>" checked> Kelas <%= c.nama %> <span class="muted">(<%= c.jumlah %> siswa)</span></label><% }) %>
+  <div class="field"><label for="alamat">Alamat server sekolah</label>
+    <input id="alamat" name="alamat" value="<%= alamatServer %>" placeholder="mis. https://e-rapor-sd.xxx.ts.net/sekolah/sdn1" inputmode="url" autocomplete="url">
+    <div class="hint"><%= alamatServer ? 'Sudah terisi dari admin. Ubah hanya bila admin memberi alamat baru.' : 'Tanyakan kepada admin: alamat yang dipakai untuk login online (tanpa /login).' %></div></div>
+  <div class="grid grid-2" style="gap:.75rem">
+    <div class="field" style="margin:0"><label for="username">Username di server</label><input id="username" name="username" value="<%= user.username %>" autocomplete="username"></div>
+    <div class="field" style="margin:0"><label for="password">Kata sandi di server</label><input id="password" name="password" type="password" required autocomplete="current-password"></div>
+  </div>
+  <% if (settings._terakhir_kirim) { %><p class="hint muted">Terakhir berhasil dikirim: <%= new Date(settings._terakhir_kirim).toLocaleString('id-ID') %></p><% } %>
+  <div class="form-actions"><button class="btn btn-primary" <%= classes.length ? '' : 'disabled' %> onclick="this.textContent='Mengirim… mohon tunggu';"><%- h.icon('upload') %> Kirim ke server</button></div>
+</form>
+<% } %>
+
 <form class="card" method="get" action="/app/paket/ekspor" style="max-width:720px">
   <input type="hidden" name="isi" value="lengkap">
-  <h2><%- h.icon('download') %> Data kelas lengkap</h2>
-  <p class="muted">Berisi siswa, TP, nilai, ekstrakurikuler, ketidakhadiran, catatan, kenaikan, dan penilaian projek P5.</p>
+  <h2><%- h.icon('download') %> <%= multi ? 'Unduh file data kelas' : 'Cara lain (tanpa internet): unduh file data kelas' %></h2>
+  <p class="muted">Berisi siswa, TP, nilai, ekstrakurikuler, ketidakhadiran, catatan, kenaikan, tanggal rapor kelas, dan penilaian projek P5. Kirim file ini ke admin lewat flashdisk, WhatsApp, atau e-mail.</p>
   <% if (!classes.length) { %><p class="muted">Anda belum ditetapkan sebagai guru kelas.</p><% } %>
   <% classes.forEach(c => { %><label class="checkbox"><input type="checkbox" name="kelas" value="<%= c.id %>" checked> Kelas <%= c.nama %> <span class="muted">(<%= c.jumlah %> siswa)</span></label><% }) %>
-  <div class="form-actions"><button class="btn btn-primary" <%= classes.length ? '' : 'disabled' %>><%- h.icon('download') %> Unduh file data kelas</button></div>
+  <div class="form-actions"><button class="btn <%= multi ? 'btn-primary' : '' %>" <%= classes.length ? '' : 'disabled' %>><%- h.icon('download') %> Unduh file data kelas</button></div>
 </form>
 <% } else { %>
 <div class="page-head"><div><h1>Paket Data &amp; Bagikan ke Guru</h1>
-<p>Untuk sekolah yang memakai aplikasi di beberapa komputer, masing-masing dengan database sendiri. Semua dipindahkan lewat file, tanpa internet.</p></div></div>
+<p>Untuk sekolah yang memakai aplikasi di beberapa komputer, masing-masing dengan database sendiri. Data guru masuk lewat <b>Kotak masuk</b> (dikirim langsung dari laptop guru) atau lewat file.</p></div></div>
+
+<% if (multi || kiriman.length) { %>
+<div class="card" id="kotak-masuk">
+  <div class="card-head"><h2 style="margin:0"><%- h.icon('upload') %> Kotak masuk dari guru</h2>
+    <% const baru = kiriman.filter(k => k.status === 'baru').length; if (baru) { %><span class="badge badge-warning"><%= baru %> belum diterapkan</span><% } %></div>
+  <p class="muted" style="margin-top:.4rem">Data yang dikirim guru langsung dari aplikasi offline di laptopnya (tombol <b>Kirim ke server</b>). Klik <b>Periksa</b> untuk melihat isinya, lalu <b>Terapkan paket</b>.</p>
+  <% if (!kiriman.length) { %><p class="muted">Belum ada kiriman.</p><% } else { %>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Diterima</th><th>Guru</th><th>Isi</th><th>Status</th><th class="actions" style="width:1%"></th></tr></thead>
+    <tbody>
+    <% kiriman.forEach(k => { %>
+      <tr><td><%= k.dibuat %></td><td><%= k.nama || '-' %></td>
+        <td><% k.ringkasan.forEach(r => { %>Kelas <b><%= r.nama %></b> · <%= r.siswa %> siswa · <%= r.nilai %> nilai<br><% }) %></td>
+        <td><% if (k.status === 'baru') { %><span class="badge badge-warning">Baru</span><% } else { %><span class="badge badge-success">Diterapkan</span><br><small class="muted"><%= k.diterapkan_pada %></small><% } %></td>
+        <td class="actions"><a class="btn btn-sm <%= k.status === 'baru' ? 'btn-primary' : '' %>" href="/app/paket/kiriman/<%= k.id %>">Periksa</a>
+          <form method="post" action="/app/paket/kiriman/<%= k.id %>/hapus" class="inline-form" onsubmit="return confirm('Hapus kiriman ini dari kotak masuk? Data yang sudah diterapkan tidak ikut terhapus.')"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-sm btn-ghost">Hapus</button></form></td></tr>
+    <% }) %>
+    </tbody></table></div>
+  <% } %>
+</div>
+<% } %>
 
 <div class="card" id="bagikan" style="border-color:#cfdcff">
   <div class="card-head"><h2><%- h.icon('upload') %> Bagikan aplikasi ke guru</h2><span class="badge badge-primary">Disarankan</span></div>
@@ -76,7 +131,7 @@
   <div class="grid grid-3">
     <div><span class="badge badge-primary">1. Admin</span><p style="margin-top:.4rem">Atur logo, profil, nilai, mapel, kelas, TP, siswa, dan akun guru. Lalu <b>Bagikan aplikasi ke guru</b>.</p></div>
     <div><span class="badge badge-primary">2. Guru</span><p style="margin-top:.4rem">Ekstrak ZIP, jalankan, login dengan akun dari admin. Isi nilai &amp; kelengkapan rapor, lalu <b>Kirim Data ke Admin</b>.</p></div>
-    <div><span class="badge badge-primary">3. Admin</span><p style="margin-top:.4rem"><b>Impor</b> file dari setiap guru. Leger, rapor, dan Buku Induk seluruh sekolah ada di komputer admin.</p></div>
+    <div><span class="badge badge-primary">3. Admin</span><p style="margin-top:.4rem"><b>Periksa &amp; terapkan</b> kiriman di Kotak masuk, atau <b>impor</b> file dari setiap guru. Leger, rapor, dan Buku Induk seluruh sekolah ada di komputer admin.</p></div>
   </div>
 </div>
 <script>

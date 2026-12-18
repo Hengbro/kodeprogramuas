@@ -7,6 +7,7 @@ const { requireAdmin, allowedClasses } = require('../../lib/auth');
 const { exportPaket, parsePaket, ringkas, importPaket, exportPaketGuru } = require('../../lib/paket');
 const { writeZip, listFiles, buatZipDenganFolder, periksaZip } = require('../../lib/zip');
 const { NAMA: NAMA_PAKET_AWAL } = require('../../lib/paket-otomatis');
+const { periksaKelas } = require('../../lib/kekurangan');
 
 const router = express.Router();
 
@@ -31,10 +32,17 @@ router.get('/paket', (req, res) => {
     ? db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM students s WHERE s.class_id = c.id AND s.status = 'aktif') AS jumlah
       FROM classes c ORDER BY tingkat, nama`).all()
     : allowedClasses(res.locals.user).map((c) => ({ ...c, jumlah: c.jumlah_siswa }));
+  const period = res.locals.activePeriod;
+  // guru: ringkasan kelengkapan rapor per kelas sebelum mengirim
+  if (!isAdmin) for (const c of classes) { const k = periksaKelas(period.id, c); c.lengkap = k.siswa.filter((x) => !x.masalah.length).length; c.n = k.n; }
+  const kiriman = isAdmin ? db.prepare('SELECT id, dibuat, nama, kelas, ringkasan, status, diterapkan_pada FROM kiriman_guru ORDER BY id DESC LIMIT 100').all()
+    .map((k) => ({ ...k, ringkasan: (() => { try { return JSON.parse(k.ringkasan) || []; } catch { return []; } })() })) : [];
   res.render('app/paket', {
-    title: isAdmin ? 'Paket Data' : 'Kirim Data ke Admin', classes, isAdmin,
+    title: isAdmin ? 'Paket Data' : 'Kirim Data ke Admin', classes, isAdmin, kiriman,
     gurus: isAdmin ? guruList() : [], windows: paketWindowsTersedia() || zipDasarTersedia(),
+    alamatServer: res.locals.settings._alamat_server || '', hasilKirim: req.session.hasilKirim || null,
   });
+  delete req.session.hasilKirim;
 });
 
 router.get('/paket/ekspor', (req, res) => {
@@ -66,6 +74,12 @@ router.get('/paket/guru', requireAdmin, (req, res, next) => {
   const gurus = guruTerpilih(req);
   if (!gurus.length) { req.flash('error', 'Pilih guru terlebih dahulu.'); return res.redirect('/app/paket#bagikan'); }
   const pkg = exportPaketGuru(gurus.map((g) => g.id));
+  // alamat server sekolah ini: aplikasi offline guru bisa mengirim data langsung ke sini (tombol "Kirim ke server")
+  // (alamat localhost tidak berguna di laptop guru: dilewati, guru bisa mengetik alamatnya sendiri)
+  const host = process.env.ALAMAT_PUBLIK ? process.env.ALAMAT_PUBLIK.replace(/\/+$/, '') : `${req.protocol}://${req.get('host')}`;
+  if (!/^https?:\/\/(localhost|127\.|\[::1\]|0\.0\.0\.0)/i.test(host)) {
+    pkg.alamatServer = `${host}${res.locals.multi && res.locals.sekolah ? `/sekolah/${res.locals.sekolah.kode}` : ''}`;
+  }
   const label = gurus.length === 1 ? gurus[0].username : 'semua-guru';
 
   if (req.query.bentuk !== 'zip') {
@@ -152,10 +166,75 @@ router.get('/paket/guru', requireAdmin, (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// ===== Kirim langsung ke server (aplikasi offline di laptop guru) =====
+function rapikanAlamat(v) {
+  let a = String(v || '').trim().replace(/\s+/g, '');
+  if (!a) return '';
+  if (!/^https?:\/\//i.test(a)) a = `https://${a}`;
+  a = a.replace(/\/(app|login)(\/.*)?$/i, '').replace(/\/+$/, '');
+  try { const u = new URL(a); return `${u.origin}${u.pathname.replace(/\/+$/, '')}`; } catch { return ''; }
+}
+
+router.post('/paket/kirim', async (req, res) => {
+  const user = res.locals.user;
+  const kembali = (jenis, pesan) => { req.session.hasilKirim = { jenis, pesan }; res.redirect('/app/paket#kirim'); };
+  if (res.locals.multi) return kembali('error', 'Anda sedang memakai aplikasi online: data sudah langsung tersimpan di server, tidak perlu dikirim.');
+  const alamat = rapikanAlamat(req.body.alamat || res.locals.settings._alamat_server);
+  if (!alamat) return kembali('error', 'Alamat server belum diisi. Tanyakan alamat aplikasi online sekolah kepada admin, mis. https://e-rapor-sd.xxx.ts.net/sekolah/sdn1.');
+  if (!req.body.password) return kembali('error', 'Ketik kata sandi akun Anda di server sekolah.');
+  const boleh = new Set(allowedClasses(user).map((c) => c.id));
+  const kelas = [].concat(req.body.kelas || []).map(Number).filter((id) => boleh.has(id));
+  if (!kelas.length) return kembali('error', 'Pilih minimal satu kelas yang dikirim.');
+  const pkg = exportPaket({ sekolah: false, kelas, denganNilai: true });
+  let jawab;
+  try {
+    const r = await fetch(`${alamat}/api/kirim-data`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ username: String(req.body.username || user.username).trim(), password: String(req.body.password), paket: pkg }),
+      signal: AbortSignal.timeout(90000),
+    });
+    try { jawab = await r.json(); } catch { jawab = null; }
+    if (!jawab) return kembali('error', `Alamat server tidak dikenali (${alamat}). Periksa lagi alamatnya: harus alamat aplikasi online sekolah Anda.`);
+  } catch (e) {
+    const waktu = e && (e.name === 'TimeoutError' || e.name === 'AbortError');
+    return kembali('error', waktu
+      ? 'Server terlalu lama menjawab. Periksa sinyal internet lalu coba lagi. Data Anda tetap aman di laptop ini.'
+      : 'Tidak bisa terhubung ke server. Pastikan laptop tersambung internet dan alamat server benar. Data Anda tetap aman di laptop ini; bisa juga memakai cara "Unduh file data kelas" di bawah.');
+  }
+  if (!jawab.ok) return kembali('error', jawab.pesan || 'Server menolak data.');
+  const set = db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+  set.run('_alamat_server', alamat);
+  set.run('_terakhir_kirim', new Date().toISOString());
+  return kembali('success', jawab.pesan || 'Data terkirim.');
+});
+
+// ===== Kotak masuk admin: data yang dikirim guru dari aplikasi offline =====
+function ambilKiriman(req, res) {
+  const k = db.prepare('SELECT * FROM kiriman_guru WHERE id = ?').get(req.params.id);
+  if (!k) { req.flash('error', 'Kiriman tidak ditemukan (mungkin sudah dihapus).'); res.redirect('/app/paket#kotak-masuk'); }
+  return k;
+}
+
+router.get('/paket/kiriman/:id', requireAdmin, (req, res) => {
+  const k = ambilKiriman(req, res);
+  if (!k) return;
+  try {
+    const pkg = parsePaket(k.isi);
+    res.render('app/paket-periksa', { title: 'Periksa Kiriman Guru', info: ringkas(pkg), isi: k.isi, kiriman: k });
+  } catch (e) { req.flash('error', e.message); res.redirect('/app/paket#kotak-masuk'); }
+});
+
+router.post('/paket/kiriman/:id/hapus', requireAdmin, (req, res) => {
+  db.prepare('DELETE FROM kiriman_guru WHERE id = ?').run(req.params.id);
+  req.flash('success', 'Kiriman dihapus dari kotak masuk.');
+  res.redirect('/app/paket#kotak-masuk');
+});
+
 router.post('/paket/periksa', requireAdmin, (req, res) => {
   try {
     const pkg = parsePaket(req.body.isi);
-    res.render('app/paket-periksa', { title: 'Periksa Paket Data', info: ringkas(pkg), isi: req.body.isi });
+    res.render('app/paket-periksa', { title: 'Periksa Paket Data', info: ringkas(pkg), isi: req.body.isi, kiriman: null });
   } catch (e) {
     req.flash('error', e.message);
     res.redirect('/app/paket');
@@ -170,6 +249,9 @@ router.post('/paket/impor', requireAdmin, (req, res) => {
       aktifkanPeriode: !!req.body.aktifkan,
       kelas: [].concat(req.body.kelas || []),
     });
+    if (req.body.kiriman_id) {
+      db.prepare("UPDATE kiriman_guru SET status = 'diterapkan', diterapkan_pada = datetime('now', 'localtime') WHERE id = ?").run(req.body.kiriman_id);
+    }
     res.render('app/paket-hasil', { title: 'Impor Selesai', hasil });
   } catch (e) {
     console.error(e);

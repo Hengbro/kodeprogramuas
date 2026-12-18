@@ -93,6 +93,26 @@ router.post('/pengguna/:id', requireAdmin, (req, res) => {
   res.redirect('/app/pengguna');
 });
 
+// ===== Kalimat pribadi guru (melengkapi bank kalimat sekolah; tidak mengubah kalimat sekolah) =====
+const { JENIS_PRIBADI, kalimatPribadi, simpanPribadi } = require('../../lib/bank');
+
+router.get('/kalimat-saya', (req, res) => {
+  const pribadi = {};
+  for (const j of Object.keys(JENIS_PRIBADI)) pribadi[j] = kalimatPribadi(res.locals.user.id, j);
+  const sekolah = {};
+  for (const j of ['catatan', 'ekskul', 'proses']) sekolah[j] = db.prepare('SELECT teks FROM bank_kalimat WHERE jenis = ? ORDER BY id').all(j).map((r) => r.teks);
+  res.render('app/kalimat-saya', { title: 'Kalimat Saya', JENIS_PRIBADI, pribadi, sekolah });
+});
+
+router.post('/kalimat-saya', (req, res) => {
+  const jenis = String(req.body.jenis || '');
+  if (JENIS_PRIBADI[jenis]) {
+    const n = simpanPribadi(res.locals.user.id, jenis, req.body.teks);
+    req.flash('success', `${JENIS_PRIBADI[jenis]}: ${n} kalimat pribadi disimpan.`);
+  }
+  res.redirect(`/app/kalimat-saya#${jenis}`);
+});
+
 router.get('/akun', (req, res) => res.render('app/akun', { title: 'Akun Saya' }));
 
 router.post('/akun', (req, res) => {

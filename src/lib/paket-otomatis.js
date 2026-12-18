@@ -27,6 +27,9 @@ function pasangJikaAda() {
         if (pkg.lisensi && !db.prepare("SELECT 1 FROM settings WHERE key = '_lisensi'").get()) {
           db.prepare("INSERT INTO settings (key, value) VALUES ('_lisensi', ?)").run(pkg.lisensi);
         }
+        if (pkg.alamatServer) {
+          db.prepare("INSERT INTO settings (key, value) VALUES ('_alamat_server', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(pkg.alamatServer));
+        }
         return r;
       })();
       console.log(`  Akun disamakan dengan server: ${hasil.diperbarui} diperbarui, ${hasil.baru} baru.`);

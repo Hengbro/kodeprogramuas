@@ -1,0 +1,22 @@
+<%- include('../partials/top') %>
+<div class="page-head"><div><h1>Kalimat Saya</h1>
+  <p>Simpan kalimat yang sering Anda pakai. Kalimat ini muncul paling atas saat mengisi catatan, ekstrakurikuler, catatan projek, dan deskripsi capaian. Hanya terlihat oleh Anda; kalimat sekolah tidak berubah.</p></div></div>
+<div class="alert alert-info">Tulis <b>satu kalimat per baris</b>. Ketik <code>{nama}</code> untuk nama panggilan siswa pada deskripsi capaian, mis. “{nama} sudah lancar membaca teks pendek.”</div>
+<div class="grid grid-2 kalimat-saya" style="align-items:start">
+<% Object.entries(JENIS_PRIBADI).forEach(([j, label]) => { %>
+  <div class="card" id="<%= j %>">
+    <h3 style="margin-top:0"><%= label %></h3>
+    <form method="post" action="/app/kalimat-saya">
+      <input type="hidden" name="_csrf" value="<%= csrf %>">
+      <input type="hidden" name="jenis" value="<%= j %>">
+      <textarea name="teks" rows="7" placeholder="Satu kalimat per baris"><%= pribadi[j].join('\n') %></textarea>
+      <div style="margin-top:.5rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><button class="btn btn-primary"><%- h.icon('check') %> Simpan</button><span class="muted"><%= pribadi[j].length %> kalimat pribadi</span></div>
+    </form>
+    <% if (sekolah[j] && sekolah[j].length) { %>
+    <details style="margin-top:.6rem"><summary class="muted" style="cursor:pointer">Kalimat sekolah (<%= sekolah[j].length %>, diatur admin)</summary>
+      <ul style="margin:.4rem 0 0;padding-left:1.1rem"><% sekolah[j].forEach(t => { %><li><%= t %></li><% }) %></ul></details>
+    <% } %>
+  </div>
+<% }) %>
+</div>
+<%- include('../partials/bottom') %>

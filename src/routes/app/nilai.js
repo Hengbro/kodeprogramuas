@@ -1,4 +1,5 @@
 const express = require('express');
+const { bankUntuk } = require('../../lib/bank');
 const { db } = require('../../db');
 const { studentsOfClass, loadSubjectData, touchRaporSiswa, getSettings } = require('../../lib/rapor');
 const { hitungMapel, deskripsiMapel, predikatFor } = require('../../lib/calc');
@@ -98,7 +99,7 @@ router.get('/:classId/nilai/:subjectId', loadClass, (req, res) => {
   const subjects = db.prepare(`SELECT s.id, s.nama, s.singkat, s.kelompok, s.agama FROM subjects s
     JOIN class_subjects cs ON cs.subject_id = s.id AND cs.class_id = ? WHERE cs.aktif = 1 ORDER BY s.urutan, s.id`).all(req.cls.id);
   res.render('app/nilai', {
-    title: `Nilai ${subject.nama}`, period, subject, subjects, tp, lm, rows,
+    title: `Nilai ${subject.nama}`, period, subject, subjects, tp, lm, rows, bankDesk: bankUntuk(res.locals.user, 'deskripsi'),
     calcSettings: { bobot: settings.bobot, predikat: settings.predikat, desk_mode: settings.desk_mode, desk_nama: settings.desk_nama,
       kalimat_tinggi: settings.kalimat_tinggi, kalimat_rendah: settings.kalimat_rendah },
   });

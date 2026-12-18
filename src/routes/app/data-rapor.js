@@ -1,4 +1,5 @@
 const express = require('express');
+const { bankUntuk } = require('../../lib/bank');
 const { db } = require('../../db');
 const { studentsOfClass, touchRaporSiswa } = require('../../lib/rapor');
 const { loadClass, workingPeriod, str } = require('./_util');
@@ -31,7 +32,7 @@ for (const [key, meta] of Object.entries(PAGES)) {
     const period = workingPeriod(req, res);
     const students = studentsOfClass(period.id, req.cls.id);
     const data = raporMap(period.id, students);
-    const bank = db.prepare("SELECT teks FROM bank_kalimat WHERE jenis = 'catatan' ORDER BY id").all().map((r) => r.teks);
+    const bank = bankUntuk(res.locals.user, 'catatan');
     res.render(`app/data-${key}`, { title: `${meta.title} ${req.cls.nama}`, period, students, data, bank });
   });
 
@@ -72,7 +73,7 @@ router.get('/:classId/ekskul', loadClass, (req, res) => {
     if (!data.has(r.student_id)) data.set(r.student_id, []);
     data.get(r.student_id).push(r);
   }
-  const bank = db.prepare("SELECT teks FROM bank_kalimat WHERE jenis = 'ekskul' ORDER BY id").all().map((r) => r.teks);
+  const bank = bankUntuk(res.locals.user, 'ekskul');
   const namaEkskul = db.prepare('SELECT DISTINCT nama FROM ekstrakurikuler ORDER BY nama').all().map((r) => r.nama);
   if (!namaEkskul.includes('Pramuka')) namaEkskul.unshift('Pramuka');
   res.render('app/data-ekskul', { title: `Ekstrakurikuler ${req.cls.nama}`, period, students, data, bank, namaEkskul, MAX_EKSKUL });

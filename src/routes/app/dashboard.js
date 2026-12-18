@@ -2,6 +2,7 @@ const express = require('express');
 const { db } = require('../../db');
 const { allowedClasses } = require('../../lib/auth');
 const { verifyPassword } = require('../../lib/password');
+const { periksaKelas } = require('../../lib/kekurangan');
 
 const router = express.Router();
 
@@ -18,6 +19,8 @@ router.get('/', (req, res) => {
     const mapel = db.prepare(`SELECT COUNT(*) n FROM class_subjects cs JOIN subjects s ON s.id = cs.subject_id
       WHERE cs.class_id = ? AND cs.aktif = 1 AND s.kelompok != 'agama'`).get(c.id).n + 1;
     c.progress = { tp, nilai, mapel };
+    // daftar yang belum lengkap (guru: selalu; admin: hanya bila kelasnya sedikit agar dasbor tetap cepat)
+    if (res.locals.user.role !== 'admin' || classes.length <= 12) c.kurang = periksaKelas(period.id, c);
   }
   const stats = {
     siswa: db.prepare("SELECT COUNT(*) n FROM students WHERE status = 'aktif'").get().n,
