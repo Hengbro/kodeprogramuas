@@ -1,5 +1,7 @@
-@page { size: A4; margin: 14mm 16mm 14mm 18mm; }
-@page landscape { size: A4 landscape; margin: 12mm; }
+/* Margin halaman 0: browser (Chrome/Edge) tidak punya tempat untuk mencetak kop & kaki otomatis (judul tab, tanggal, alamat web).
+   Margin kertas yang sebenarnya diberikan lewat padding .page di bawah, diulang di setiap halaman lanjutan (box-decoration-break). */
+@page { size: A4; margin: 0; }
+@page landscape { size: A4 landscape; margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; font-size: 10.5pt; color: #000; background: #e5e7eb; line-height: 1.35; }
@@ -98,7 +100,9 @@ table.info td.sep { width: 12px; }
 @media print {
   body { background: #fff; }
   .toolbar { display: none; }
-  .page { margin: 0; box-shadow: none; padding: 0; width: auto; min-height: auto; page-break-after: always; break-after: page; }
+  .page { margin: 0; box-shadow: none; padding: 14mm 16mm 14mm 18mm; width: auto; min-height: auto; page-break-after: always; break-after: page;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .page.landscape, .piagam { padding: 12mm; }
   .page:last-child { page-break-after: auto; break-after: auto; }
   .page.landscape, .piagam { page: landscape; }
   .cover { min-height: 262mm; }
