@@ -1,7 +1,9 @@
 <%
   // Header/footer cetak (opsional): diisi admin di Pengaturan Nilai; kosong = tidak tercetak.
   const s = r.settings || {};
-  const teks = String((posisi === 'kepala' ? s.cetak_header : s.cetak_footer) || '').trim();
+  const kol = posisi === 'kepala' ? 'cetak_header' : 'cetak_footer';
+  // isian guru untuk kelasnya (bila ada) menggantikan isian sekolah
+  const teks = String((r.cls && r.cls[kol] != null ? r.cls[kol] : s[kol]) || '').trim();
   if (teks) {
     const isi = teks
       .replace(/\{nama\}/g, r.student ? r.student.nama : '').replace(/\{nisn\}/g, r.student ? (r.student.nisn || '-') : '')

@@ -79,6 +79,18 @@ router.post('/kelas/:classId/cetak/tanggal', loadClass, (req, res) => {
   res.redirect(kembali);
 });
 
+// Header & footer rapor KHUSUS KELAS: guru kelas boleh memilih ikut sekolah, tidak dicetak, atau isi sendiri
+router.post('/kelas/:classId/cetak/kepala-kaki', loadClass, (req, res) => {
+  const period = workingPeriod(req, res);
+  const rapi = (v) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const mode = req.body.mode;
+  const [hd, ft] = mode === 'sendiri' ? [rapi(req.body.cetak_header), rapi(req.body.cetak_footer)] : mode === 'kosong' ? ['', ''] : [null, null];
+  db.prepare('UPDATE classes SET cetak_header = ?, cetak_footer = ? WHERE id = ?').run(hd, ft, req.cls.id);
+  req.flash('success', mode === 'sendiri' ? `Header & footer kelas ${req.cls.nama} disimpan.`
+    : mode === 'kosong' ? `Rapor kelas ${req.cls.nama} dicetak tanpa header & footer.` : `Header & footer kelas ${req.cls.nama} mengikuti pengaturan sekolah.`);
+  res.redirect(`/app/kelas/${req.cls.id}/cetak?period=${period.id}#kepala-kaki`);
+});
+
 // ===== Halaman cetak per kelas =====
 router.get('/kelas/:classId/cetak', loadClass, (req, res) => {
   const periods = db.prepare('SELECT * FROM periods ORDER BY tahun_pelajaran DESC, semester DESC').all();

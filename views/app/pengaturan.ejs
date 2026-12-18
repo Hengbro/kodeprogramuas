@@ -76,7 +76,7 @@
     <div class="field"><label>Warna utama</label><select name="piagam_warna"><% [['template','Ikuti template'],['biru','Biru'],['hijau','Hijau'],['emas','Emas'],['merah','Merah'],['hitam','Hitam']].forEach(([v,l]) => { %><option value="<%= v %>" <%= settings.piagam_warna === v ? 'selected' : '' %>><%= l %></option><% }) %></select></div>
   </div>
   <h3 id="header-footer" style="margin-top:1.2rem">Header &amp; footer rapor (opsional)</h3>
-  <p class="muted" style="margin-top:0">Baris kecil di atas dan di bawah halaman nilai rapor (akhir semester, tengah semester, dan P5). <b>Kosongkan = tidak dicetak.</b>
+  <p class="muted" style="margin-top:0">Baris kecil di atas dan di bawah halaman nilai rapor (akhir semester, tengah semester, dan P5). <b>Kosongkan = tidak dicetak.</b> Ini isian bawaan sekolah; guru bisa menggantinya untuk kelasnya sendiri di halaman Cetak Rapor.
     Bisa dipakai: <code>{nama}</code> <code>{nisn}</code> <code>{kelas}</code> <code>{semester}</code> <code>{tahun}</code> <code>{sekolah}</code>. Tanda <code>|</code> memisahkan teks kiri dan kanan.</p>
   <div class="grid grid-2">
     <div class="field"><label>Header</label><input name="cetak_header" value="<%= settings.cetak_header || '' %>" placeholder="mis. {sekolah} | Tahun Pelajaran {tahun}"></div>

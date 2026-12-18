@@ -507,6 +507,7 @@ test('kirim data langsung dari aplikasi offline ke kotak masuk admin, lalu admin
 
 test('fase kelas bisa diubah guru kelas sendiri (tidak terkunci pada tingkat) dan oleh admin', async () => {
   const fase = () => db.prepare('SELECT fase, tingkat FROM classes WHERE id = ?').get(kelas);
+  const guruId = db.prepare('SELECT guru_id FROM classes WHERE id = ?').get(kelas).guru_id;
   const awal = fase();
   const { req: guru } = await sesi('guru4a', 'guru123');
   const { req: admin } = await sesi('admin', 'admin123');
@@ -524,9 +525,9 @@ test('fase kelas bisa diubah guru kelas sendiri (tidak terkunci pada tingkat) da
     // admin: pilih manual, atau otomatis sesuai tingkat
     r = await admin('GET', `/app/kelas/${kelas}`);
     assert.match(r.text, /Otomatis sesuai tingkat/);
-    await admin('POST', `/app/kelas/${kelas}/ubah`, { _csrf: csrf(r.text), nama: 'IV A', tingkat: '4', fase: 'A' });
+    await admin('POST', `/app/kelas/${kelas}/ubah`, { _csrf: csrf(r.text), nama: 'IV A', tingkat: '4', fase: 'A', guru_id: String(guruId) });
     assert.strictEqual(fase().fase, 'A');
-    await admin('POST', `/app/kelas/${kelas}/ubah`, { _csrf: csrf(r.text), nama: 'IV A', tingkat: '4', fase: '' });
+    await admin('POST', `/app/kelas/${kelas}/ubah`, { _csrf: csrf(r.text), nama: 'IV A', tingkat: '4', fase: '', guru_id: String(guruId) });
     assert.strictEqual(fase().fase, 'B');
   } finally { db.prepare('UPDATE classes SET fase = ? WHERE id = ?').run(awal.fase, kelas); }
 });
@@ -548,6 +549,34 @@ test('header & footer rapor: tidak tercetak bila kosong; bila diisi admin, terce
       assert.ok(r.text.includes(`class="kaki-cetak"><span>${siswa.nama} · Kelas IV A</span>`));
     }
   } finally {
+    db.prepare("DELETE FROM settings WHERE key IN ('cetak_header', 'cetak_footer')").run();
+  }
+});
+
+test('header & footer per kelas: guru memilih ikut sekolah, tidak dicetak, atau isi sendiri', async () => {
+  const { req: guru } = await sesi('guru4a', 'guru123');
+  const siswa = db.prepare('SELECT id, nama FROM students WHERE class_id = ? LIMIT 1').get(kelas);
+  db.prepare("INSERT INTO settings (key, value) VALUES ('cetak_header', 'Header Sekolah {tahun}') ON CONFLICT(key) DO UPDATE SET value = excluded.value").run();
+  const simpan = async (isi) => { const r = await guru('GET', `/app/kelas/${kelas}/cetak`); return guru('POST', `/app/kelas/${kelas}/cetak/kepala-kaki`, { _csrf: csrf(r.text), ...isi }); };
+  try {
+    let r = await guru('GET', `/app/kelas/${kelas}/cetak`);
+    assert.match(r.text, /Header &amp; footer rapor kelas IV A/);
+    assert.match((await guru('GET', `/app/rapor/${siswa.id}/akhir`)).text, /Header Sekolah \d{4}/);
+    await simpan({ mode: 'sendiri', cetak_header: '', cetak_footer: 'Kaki Guru {kelas}' });
+    r = await guru('GET', `/app/rapor/${siswa.id}/akhir`);
+    assert.doesNotMatch(r.text, /Header Sekolah/);
+    assert.match(r.text, /class="kaki-cetak"><span>Kaki Guru IV A<\/span>/);
+    // ikut ke paket data guru → admin
+    const k = require('../src/lib/paket').exportPaket({ kelas: [kelas], denganNilai: false }).kelas[0];
+    assert.strictEqual(k.cetak_footer, 'Kaki Guru {kelas}');
+    await simpan({ mode: 'kosong' });
+    r = await guru('GET', `/app/rapor/${siswa.id}/akhir`);
+    assert.doesNotMatch(r.text, /class="(kepala|kaki)-cetak"/);
+    await simpan({ mode: 'sekolah' });
+    assert.match((await guru('GET', `/app/rapor/${siswa.id}/akhir`)).text, /Header Sekolah \d{4}/);
+    assert.deepStrictEqual({ ...db.prepare('SELECT cetak_header, cetak_footer FROM classes WHERE id = ?').get(kelas) }, { cetak_header: null, cetak_footer: null });
+  } finally {
+    db.prepare('UPDATE classes SET cetak_header = NULL, cetak_footer = NULL WHERE id = ?').run(kelas);
     db.prepare("DELETE FROM settings WHERE key IN ('cetak_header', 'cetak_footer')").run();
   }
 });

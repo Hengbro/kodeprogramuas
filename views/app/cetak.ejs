@@ -20,6 +20,23 @@
   </p>
 </div>
 
+<% const modeKK = cls.cetak_header == null && cls.cetak_footer == null ? 'sekolah' : (!cls.cetak_header && !cls.cetak_footer ? 'kosong' : 'sendiri'); %>
+<details class="card" id="kepala-kaki" <%= modeKK !== 'sekolah' ? 'open' : '' %>>
+  <summary style="cursor:pointer"><b>Header &amp; footer rapor kelas <%= cls.nama %></b> <span class="muted">· <%= modeKK === 'sekolah' ? 'mengikuti sekolah' + (settings.cetak_header || settings.cetak_footer ? '' : ' (tidak dicetak)') : modeKK === 'kosong' ? 'tidak dicetak' : 'isi sendiri' %></span></summary>
+  <form method="post" action="/app/kelas/<%= cls.id %>/cetak/kepala-kaki?period=<%= period.id %>" style="margin-top:.75rem">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label class="checkbox"><input type="radio" name="mode" value="sekolah" <%= modeKK === 'sekolah' ? 'checked' : '' %>> Ikuti pengaturan sekolah <span class="muted">(<%= settings.cetak_header || settings.cetak_footer ? [settings.cetak_header, settings.cetak_footer].filter(Boolean).join(' / ') : 'tidak dicetak' %>)</span></label>
+    <label class="checkbox"><input type="radio" name="mode" value="kosong" <%= modeKK === 'kosong' ? 'checked' : '' %>> Tidak dicetak</label>
+    <label class="checkbox"><input type="radio" name="mode" value="sendiri" <%= modeKK === 'sendiri' ? 'checked' : '' %>> Isi sendiri:</label>
+    <div class="grid grid-2" style="gap:.75rem">
+      <div class="field" style="margin:0"><label>Header</label><input name="cetak_header" value="<%= cls.cetak_header || '' %>" placeholder="mis. {sekolah} | Tahun Pelajaran {tahun}"></div>
+      <div class="field" style="margin:0"><label>Footer</label><input name="cetak_footer" value="<%= cls.cetak_footer || '' %>" placeholder="mis. {nama} · Kelas {kelas} | Semester {semester}"></div>
+    </div>
+    <p class="hint muted">Bisa dipakai: <code>{nama}</code> <code>{nisn}</code> <code>{kelas}</code> <code>{semester}</code> <code>{tahun}</code> <code>{sekolah}</code>; tanda <code>|</code> memisahkan teks kiri dan kanan. Kolom kosong = bagian itu tidak dicetak.</p>
+    <div class="form-actions" style="margin-top:.4rem"><button class="btn btn-primary"><%- h.icon('check') %> Simpan header &amp; footer</button></div>
+  </form>
+</details>
+
 <div class="card">
   <h2 style="margin-top:0">Cetak satu kelas sekaligus</h2>
   <div class="cetak-grid">
